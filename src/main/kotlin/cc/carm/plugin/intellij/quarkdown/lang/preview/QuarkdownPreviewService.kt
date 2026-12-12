@@ -2,6 +2,8 @@ package cc.carm.plugin.intellij.quarkdown.lang.preview
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownBundle
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
+import cc.carm.plugin.intellij.quarkdown.action.authoringTask
+import cc.carm.plugin.intellij.quarkdown.book.BookService
 import cc.carm.plugin.intellij.quarkdown.settings.QuarkdownSettings
 import com.intellij.execution.ProgramRunnerUtil
 import com.intellij.execution.RunManager
@@ -27,11 +29,9 @@ import java.io.File
 import java.nio.charset.Charset
 import java.util.*
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.ScheduledFuture
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 /**
  * Project-level coordinator for the live Quarkdown preview.
@@ -78,14 +78,23 @@ class QuarkdownPreviewService(private val project: Project) : Disposable {
     /** File pinned via the file selector; `null` means "auto" (follow the active editor). */
     @Volatile
     var pinnedFile: VirtualFile? = null
+        private set
 
     /** The `.qd` file currently selected in the editor (drives "auto" mode). */
     @Volatile
     private var activeEditorFile: VirtualFile? = null
 
-    /** The effective preview target: pinned file, or the active editor file. */
-    val previewFile: VirtualFile?
-        get() = pinnedFile ?: activeEditorFile
+    private val books = BookService.get(project)
+
+    /** An explicit pin wins. Otherwise follow the selected chapter's unambiguous main file. */
+    @Volatile
+    var previewFile: VirtualFile? = null
+        private set
+
+    @Volatile
+    private var watchedPaths: Set<String> = emptySet()
+
+    internal fun watches(file: VirtualFile): Boolean = file == previewFile || file.path in watchedPaths
 
     /** Lifecycle state of the preview server. */
     @Volatile
@@ -170,18 +179,13 @@ class QuarkdownPreviewService(private val project: Project) : Disposable {
      * shortly after typing stops. The Quarkdown CLI's own `--watch` file watcher then picks
      * up the change and recompiles, hot-reloading the preview.
      */
-    private val autoSaveExecutor: ScheduledExecutorService =
-        Executors.newSingleThreadScheduledExecutor { r ->
-            Thread(r, "quarkdown-preview-autosave").apply { isDaemon = true }
-        }
-
-    /** The pending auto-save task (cancel + reschedule on every keystroke). */
-    private val pendingAutoSave = AtomicReference<ScheduledFuture<*>>()
+    // A keystroke in chapter B must not cancel the pending save for chapter A.
+    private val pendingAutoSave = ConcurrentHashMap<Document, Job>()
 
     private val documentListener = object : DocumentListener {
         override fun documentChanged(event: com.intellij.openapi.editor.event.DocumentEvent) {
             val file = FileDocumentManager.getInstance().getFile(event.document) ?: return
-            if (file != previewFile) return
+            if (!watches(file)) return
             if (state == State.RUNNING || state == State.STARTING) {
                 // `-w` inside the CLI handles the recompilation; just surface a status hint.
                 onServerOutput(QuarkdownBundle.message("quarkdown.preview.status.file.changed", file.name))
@@ -211,6 +215,8 @@ class QuarkdownPreviewService(private val project: Project) : Disposable {
         if (selected != null && selected.fileType == QuarkdownFileType.INSTANCE) {
             activeEditorFile = selected
         }
+        updateTarget()
+        books.listen(this) { updateTarget() }
     }
 
     // ----------------------------------------------------------------------
@@ -261,10 +267,7 @@ class QuarkdownPreviewService(private val project: Project) : Disposable {
     fun setSelectedFile(file: VirtualFile?) {
         if (pinnedFile?.path == file?.path) return
         pinnedFile = file
-        notifyPreviewFileChanged()
-        if (state != State.STOPPED) {
-            restartServer(clean = false)
-        }
+        updateTarget(pinChanged = true)
     }
 
     /** Enables/disables watch mode (persisted to the shared "Watch changes" setting). */
@@ -431,19 +434,19 @@ class QuarkdownPreviewService(private val project: Project) : Disposable {
     private fun scheduleAutoSave(document: Document) {
         if (!autoSaveEnabled) return
         if (!watchEnabled) return
-        pendingAutoSave.getAndSet(
-            autoSaveExecutor.schedule({
-                ApplicationManager.getApplication().invokeLater {
-                    savePreviewDocument(document)
-                }
-            }, AUTO_SAVE_DELAY_MS, TimeUnit.MILLISECONDS)
-        )?.cancel(false)
+        val job = project.authoringTask {
+            delay(AUTO_SAVE_DELAY_MS)
+            savePreviewDocument(document)
+        }
+        pendingAutoSave.put(document, job)?.cancel()
+        job.invokeOnCompletion { pendingAutoSave.remove(document, job) }
     }
 
     /** Writes the previewed document to disk so the CLI's `--watch` recompiles it. */
     private fun savePreviewDocument(document: Document) {
+        if (!watchEnabled || !autoSaveEnabled || project.isDisposed) return
         val file = FileDocumentManager.getInstance().getFile(document) ?: return
-        if (file != previewFile) return
+        if (!watches(file)) return
         if (state != State.RUNNING && state != State.STARTING) return
         if (FileDocumentManager.getInstance().isDocumentUnsaved(document)) {
             logger.debug("Auto-saving previewed document ${file.name}")
@@ -452,14 +455,22 @@ class QuarkdownPreviewService(private val project: Project) : Disposable {
     }
 
     private fun updateActiveEditorFile(file: VirtualFile) {
-        val changed = activeEditorFile?.path != file.path
         activeEditorFile = file
-        if (!changed) return
-        if (pinnedFile == null) {
-            notifyPreviewFileChanged()
-            if (state != State.STOPPED) {
-                restartServer(clean = false)
-            }
+        updateTarget()
+    }
+
+    private fun updateTarget(pinChanged: Boolean = false) {
+        val snapshot = books.current
+        val file = pinnedFile?.takeIf { it.isValid }
+            ?: activeEditorFile?.takeIf { it.isValid }?.let(snapshot::main)
+        val changed = previewFile?.path != file?.path
+        previewFile = file
+        watchedPaths = file?.let { root ->
+            snapshot.graph.order(root.path, subdocuments = true).mapTo(hashSetOf()) { it.path }
+        }.orEmpty()
+        if (changed || pinChanged) notifyPreviewFileChanged()
+        if (changed && state != State.STOPPED) {
+            if (file == null) stopPreview() else restartServer(clean = false)
         }
     }
 
@@ -773,8 +784,8 @@ class QuarkdownPreviewService(private val project: Project) : Disposable {
         name.replace(Regex("[^\\p{Alnum}._-]"), "-").ifBlank { "document" }
 
     override fun dispose() {
-        pendingAutoSave.getAndSet(null)?.cancel(false)
-        autoSaveExecutor.shutdown()
+        pendingAutoSave.values.forEach { it.cancel() }
+        pendingAutoSave.clear()
         stopPreview()
         listeners.clear()
     }

@@ -529,6 +529,13 @@
         <group id="Quarkdown.EditorActions" popup="true"
                class="cc.carm.plugin.intellij.quarkdown.action.EditorActionsGroup">
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <group id="Quarkdown.MainDocument" popup="true"
+                   class="cc.carm.plugin.intellij.quarkdown.book.MainDocumentGroup">
+                <action id="Quarkdown.SetMainDocument" class="cc.carm.plugin.intellij.quarkdown.book.SetMainDocumentAction"/>
+                <action id="Quarkdown.AutoMainDocument" class="cc.carm.plugin.intellij.quarkdown.book.AutoMainDocumentAction"/>
+                <action id="Quarkdown.FollowEditor" class="cc.carm.plugin.intellij.quarkdown.book.FollowEditorAction"/>
+            </group>
+            <separator/>
             <!-- Headings -->
             <action id="Quarkdown.InsertHeading"
                     class="cc.carm.plugin.intellij.quarkdown.action.heading.InsertHeadingAction">

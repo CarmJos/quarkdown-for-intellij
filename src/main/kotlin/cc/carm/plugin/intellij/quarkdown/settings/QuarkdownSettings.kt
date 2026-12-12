@@ -29,6 +29,8 @@ class QuarkdownSettings : SimplePersistentStateComponent<QuarkdownSettings.State
         var formatBlankLines by property(true)
         var formatLists by property(true)
         var formatCjk by property(false)
+        var mainDocument by string()
+        var followMainDocument by property(true)
     }
 
     companion object {
