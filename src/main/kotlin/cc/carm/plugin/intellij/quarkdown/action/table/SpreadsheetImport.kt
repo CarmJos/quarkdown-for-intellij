@@ -139,9 +139,10 @@ internal class SpreadsheetDialog(
     val alignNumbers get() = numbers.isEnabled && numbers.isSelected
 
     init {
-        title = message("qd.sheet.import")
+        title = message("qd.sheet.title")
         setOKButtonText(message("qd.sheet.insert"))
         formats.addActionListener {
+            setOKButtonText(message(if (output == SheetOutput.GRID) "qd.sheet.next" else "qd.sheet.insert"))
             header.isEnabled = output != SheetOutput.TEXT
             numbers.isEnabled = output == SheetOutput.MARKDOWN || output == SheetOutput.GRID
         }
@@ -152,6 +153,8 @@ internal class SpreadsheetDialog(
 
     override fun createCenterPanel(): JComponent {
         sample.autoResizeMode = JTable.AUTO_RESIZE_OFF
+        sample.tableHeader.reorderingAllowed = false
+        sample.cellSelectionEnabled = true
         sample.setShowGrid(true)
         sample.rowHeight = JBUI.scale(25)
         for (c in 0 until columns) {
@@ -160,14 +163,31 @@ internal class SpreadsheetDialog(
                 .maxOf { metrics.stringWidth(sample.getValueAt(it, c).toString().take(60)) + JBUI.scale(22) }
                 .coerceIn(JBUI.scale(94), JBUI.scale(260))
         }
-        sample.preferredScrollableViewportSize = JBUI.size(510, (sample.rowCount * 25).coerceIn(90, 240))
+        sample.fillAvailableColumns(JBUI.scale(510))
+        sample.preferredScrollableViewportSize = JBUI.size(510, (sample.rowCount * 25).coerceIn(75, 240))
         return JPanel(MigLayout("insets 0, fillx, wrap 1", "[grow,fill]")).apply {
             add(JBLabel(message("qd.sheet.size", rows.size, columns)))
             add(JBScrollPane(sample), "grow, push")
             if (rows.size > sample.rowCount) add(JBLabel(message("qd.sheet.sample", sample.rowCount)))
-            add(formats, "gaptop 8")
+            add(JPanel(MigLayout("insets 0, fillx", "[][grow,fill]")).apply {
+                add(JBLabel(message("quarkdown.dialog.table.output.format")).apply { labelFor = formats })
+                add(formats)
+            }, "gaptop 8")
             add(header)
             add(numbers)
         }
+    }
+}
+
+/** Preserve relative content widths and manual resizing, use empty space when the data is narrow. */
+internal fun JTable.fillAvailableColumns(available: Int) {
+    if (columnCount == 0) return
+    val columns = (0 until columnCount).map { columnModel.getColumn(it) }
+    val gap = available - columns.sumOf { it.preferredWidth }
+    if (gap <= 0) return
+    val extra = gap / columns.size
+    for ((i, column) in columns.withIndex()) {
+        column.preferredWidth += extra + if (i >= columns.size - gap % columns.size) 1 else 0
+        column.width = column.preferredWidth
     }
 }

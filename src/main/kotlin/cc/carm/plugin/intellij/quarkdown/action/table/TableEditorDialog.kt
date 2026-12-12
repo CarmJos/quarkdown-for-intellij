@@ -175,7 +175,7 @@ class TableEditorDialog(
     override fun getPreferredFocusedComponent(): JComponent = grid
 
     override fun createCenterPanel(): JComponent {
-        grid.preferredScrollableViewportSize = JBUI.size(620, 380)
+        grid.preferredScrollableViewportSize = JBUI.size(608, 220)
         grid.setVisibleRowCount(10)
 
         val formatRow = JPanel(MigLayout("insets 0"))
@@ -188,18 +188,21 @@ class TableEditorDialog(
         scrollPane.verticalScrollBarPolicy = ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED
         scrollPane.border = JBUI.Borders.customLine(JBColor.border(), 1)
 
-        val metaRow = JPanel(MigLayout("insets 0"))
+        val metaRow = JPanel(MigLayout("insets 0, fillx", "[][grow,fill]16[][grow,fill]"))
         metaRow.add(JBLabel(QuarkdownBundle.message("quarkdown.dialog.table.label")))
-        metaRow.add(labelField, "width 240!, gapright 16")
+        metaRow.add(labelField, "width 140:240")
         metaRow.add(JBLabel(QuarkdownBundle.message("quarkdown.dialog.table.id")))
-        metaRow.add(idField, "width 180!")
+        metaRow.add(idField, "width 100:180")
 
         captionWarning.isVisible = false
 
-        val panel = JPanel(MigLayout("insets 10, wrap 1, fillx"))
+        val panel = JPanel(MigLayout("insets 0, wrap 1, fill, hidemode 3", "[grow,fill]"))
         panel.add(formatRow, "growx")
         panel.add(createOperationsToolbar(), "growx")
-        panel.add(scrollPane, "grow, push")
+        panel.add(scrollPane, "grow, push, height 108:220")
+        panel.add(JBLabel(QuarkdownBundle.message("qd.sheet.hint")).apply {
+            foreground = JBColor.namedColor("Label.infoForeground", JBColor(0x535961, 0xA8ADBD))
+        }, "gapbottom 6")
         panel.add(metaRow, "growx")
         panel.add(captionWarning, "growx")
         return panel
@@ -653,14 +656,16 @@ class TableEditorDialog(
             tableColumn.preferredWidth = width.coerceAtLeast(MIN_COLUMN_WIDTH)
         }
 
+        grid.fillAvailableColumns(grid.parent?.width?.takeIf { it > 0 } ?: grid.preferredScrollableViewportSize.width)
+
         for (row in gridRows.indices) {
             var maxLines = 1
             for (column in 0 until gridColumnCount) {
                 val value = gridRows[row].getOrNull(column).orEmpty()
-                val columnWidth = grid.columnModel.getColumn(column).width - cellPadding
+                val columnWidth = grid.columnModel.getColumn(column).width - cellPadding * 2
                 maxLines = maxOf(maxLines, wrappedLineCount(value, columnWidth, fontMetrics))
             }
-            grid.setRowHeight(row, maxLines * fontMetrics.height + JBUI.scale(4))
+            grid.setRowHeight(row, maxLines * fontMetrics.height + JBUI.scale(8))
         }
     }
 
@@ -761,7 +766,7 @@ class TableEditorDialog(
             isEditable = false
             lineWrap = true
             wrapStyleWord = false
-            border = JBUI.Borders.empty(2, 6)
+            border = JBUI.Borders.empty(4, 6)
         }
 
         override fun getTableCellRendererComponent(
