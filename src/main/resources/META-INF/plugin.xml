@@ -54,6 +54,11 @@
          the platform core, where the module id does not exist. -->
     <depends optional="true" config-file="quarkdown-jcef.xml">com.intellij.modules.jcef</depends>
 
+    <projectListeners>
+        <listener class="cc.carm.plugin.intellij.quarkdown.book.BookEditorListener"
+                  topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
+    </projectListeners>
+
     <extensions defaultExtensionNs="com.intellij">
         <fileType name="Quarkdown"
                   implementationClass="cc.carm.plugin.intellij.quarkdown.QuarkdownFileType"
@@ -129,6 +134,8 @@
 
         <postStartupActivity implementation="cc.carm.plugin.intellij.quarkdown.QuarkdownStartupActivity"/>
 
+        <completion.contributor language="Quarkdown" order="first"
+                                implementationClass="cc.carm.plugin.intellij.quarkdown.lang.completion.BookCompletion"/>
         <completion.contributor
                 language="Quarkdown"
                 implementationClass="cc.carm.plugin.intellij.quarkdown.lang.completion.QuarkdownCompletionContributor"/>
@@ -537,6 +544,7 @@
                class="cc.carm.plugin.intellij.quarkdown.book.AuthoringGroup">
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
             <action id="Quarkdown.OpenBook" class="cc.carm.plugin.intellij.quarkdown.ui.book.OpenBookAction"/>
+            <action id="Quarkdown.InsertReference" class="cc.carm.plugin.intellij.quarkdown.ui.book.InsertReferenceAction"/>
             <group id="Quarkdown.MainDocument" popup="true"
                    class="cc.carm.plugin.intellij.quarkdown.book.MainDocumentGroup">
                 <action id="Quarkdown.SetMainDocument" class="cc.carm.plugin.intellij.quarkdown.book.SetMainDocumentAction"/>
