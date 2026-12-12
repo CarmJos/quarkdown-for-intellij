@@ -488,11 +488,11 @@ object QuarkdownTableByRows {
 
     /** A nested list item: `- content`, or a comment placeholder for a blank cell. */
     private fun nestedItem(cell: String): String =
-        if (cell.isBlank()) "- $EMPTY_CELL_PLACEHOLDER" else "- $cell"
+        if (cell.isBlank()) "- $EMPTY_CELL_PLACEHOLDER" else "- ${DelimitedTable.sourceCell(cell)}"
 
     /** A header list item; blank headers use the same comment placeholder. */
     private fun headerItem(header: String): String =
-        if (header.isBlank()) EMPTY_CELL_PLACEHOLDER else header
+        if (header.isBlank()) EMPTY_CELL_PLACEHOLDER else DelimitedTable.sourceCell(header)
 
     // ------------------------------------------------------------------
     // Helpers
