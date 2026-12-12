@@ -22,6 +22,13 @@ class QuarkdownSettings : SimplePersistentStateComponent<QuarkdownSettings.State
         var autoOpenBrowser by property(false)
         var disableBuiltinPreview by property(false)
         var showTableHandles by property(true)
+        var formatArguments by property(true)
+        var formatContinuations by property(true)
+        var formatTables by property(true)
+        var formatHeadings by property(true)
+        var formatBlankLines by property(true)
+        var formatLists by property(true)
+        var formatCjk by property(false)
     }
 
     companion object {

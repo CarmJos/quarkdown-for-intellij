@@ -117,6 +117,15 @@
                 bundle="messages.QuarkdownBundle"
                 key="quarkdown.settings.name"/>
 
+        <projectConfigurable
+                parentId="Settings.Language.Quarkdown"
+                id="Settings.Language.Quarkdown.Formatting"
+                instance="cc.carm.plugin.intellij.quarkdown.settings.QuarkdownFormattingConfigurable"
+                bundle="messages.QuarkdownBundle"
+                key="qd.format.title"/>
+        <formattingService order="first"
+                           implementation="cc.carm.plugin.intellij.quarkdown.lang.format.QuarkdownFormattingService"/>
+
         <postStartupActivity implementation="cc.carm.plugin.intellij.quarkdown.QuarkdownStartupActivity"/>
 
         <completion.contributor
