@@ -80,6 +80,7 @@ class QuarkdownLatexPreviewView(
     @Volatile
     private var pendingCall: String? = null
 
+    internal val canRender: Boolean get() = browser != null
     val component: JComponent = createComponent()
 
     private fun createComponent(): JComponent {

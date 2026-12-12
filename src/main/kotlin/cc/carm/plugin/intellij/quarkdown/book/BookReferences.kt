@@ -26,9 +26,13 @@ internal object BookReferences {
         val raw = match.groupValues[2]
         val prefix = if (function == "cite") raw.substringAfterLast(',').trimStart() else raw.trimStart()
         var end = offset
-        while (end < text.length && text[end] != '}' && text[end] != '\n' &&
-            (function != "cite" || text[end] != ',')) end++
-        val closed = text.getOrNull(end) == '}' || text.getOrNull(end) == ','
+        while (end < text.length && text[end] !in "{}\r\n" && (function != "cite" || text[end] != ',')) end++
+        // An unclosed field in the middle of a sentence does not own the rest
+        // of the line. Keep prose and any following call outside the edit.
+        val delimiter = text.getOrNull(end)
+        val closed = delimiter == '}' || (function == "cite" && delimiter == ',' &&
+            text.subSequence(offset, end).trimEnd().none(Char::isWhitespace))
+        if (!closed) end = offset
         val others = if (function == "cite") {
             val previous = raw.substringBeforeLast(',', "")
             var stop = end

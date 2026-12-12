@@ -23,8 +23,8 @@ internal data class DocumentLink(
 
     fun assetPath(owner: String, main: String): String? = when {
         isLibrary -> null
-        isPublic -> BookPaths.resolve(main, "public/" + path.drop(2))
-        else -> target(owner)
+        path.isEmpty() -> owner
+        else -> BookPaths.asset(owner, main, path)
     }
 
     fun target(owner: String): String? = if (path.isEmpty()) owner else BookPaths.resolve(owner, path)
@@ -34,6 +34,12 @@ internal object BookPaths {
     private val network = Regex("""^(?:[a-zA-Z][a-zA-Z0-9+.-]+:|//|\\\\)""")
     private val drive = Regex("""^[a-zA-Z]:[\\/]""")
     fun external(value: String) = network.containsMatchIn(value) && !drive.containsMatchIn(value)
+
+    /** Public files belong to the compiled root, including inside nested chapters. */
+    fun asset(owner: String, main: String, path: String): String? {
+        val value = path.trim().removeSurrounding("\"").removeSurrounding("'")
+        return if (value.startsWith("@/")) resolve(main, "public/" + value.drop(2)) else resolve(owner, value)
+    }
 
     fun resolve(owner: String, path: String): String? {
         if (external(path) || '\u0000' in path || path.isBlank()) return null

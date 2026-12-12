@@ -14,6 +14,25 @@ class BookReferencesTest : QuarkdownEditorTestCase() {
         assertNull(BookReferences.fieldAt("prefix.ref {", 12))
     }
 
+    fun testPickingInsideAnUnclosedFieldPreservesTheRestOfTheLine() {
+        for (function in listOf("ref", "cite")) {
+            for (tail in listOf(" for more.", " and .ref {next}", " for more, see below.", " here, then continue.", "\r\nAnother line")) {
+                val prefix = "See .$function {al"
+                val input = prefix + tail
+                val edit = BookReferences.replacement(input, prefix.length, prefix.length, "alpha", function)
+                assertEquals("See .$function {alpha}$tail", input.replaceRange(edit.start, edit.end, edit.value))
+            }
+        }
+    }
+
+    fun testPublicPictureBelongsToBookAndRegularPictureToChapter() {
+        val main = "book/main.qd"
+        val chapter = "book/chapters/child.qd"
+        assertEquals("book/public/one two.png", BookPaths.asset(chapter, main, "@/one%20two.png"))
+        assertEquals("book/chapters/one.png", BookPaths.asset(chapter, main, "one.png"))
+        assertNull(BookPaths.asset(chapter, main, "https://example.org/photo.png"))
+    }
+
     fun testExactTitleOrIdRanksAheadOfParentPreview() {
         val page = BookPage("chapter.qd", "## Main\n\n### Water traffic\n\n![Bridge](bridge.png) {#bridge}")
         for (query in listOf("Water traffic", "bridge")) {
