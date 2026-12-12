@@ -60,6 +60,37 @@
                   language="Quarkdown"
                   extensions="qd"/>
 
+        <intentionAction>
+            <language>Quarkdown</language>
+            <className>cc.carm.plugin.intellij.quarkdown.lang.intention.NameArgumentsIntention</className>
+            <category>Quarkdown</category>
+            <skipBeforeAfter>true</skipBeforeAfter>
+        </intentionAction>
+        <intentionAction>
+            <language>Quarkdown</language>
+            <className>cc.carm.plugin.intellij.quarkdown.lang.intention.PositionalArgumentsIntention</className>
+            <category>Quarkdown</category>
+            <skipBeforeAfter>true</skipBeforeAfter>
+        </intentionAction>
+        <intentionAction>
+            <language>Quarkdown</language>
+            <className>cc.carm.plugin.intellij.quarkdown.lang.intention.ExpandArgumentsIntention</className>
+            <category>Quarkdown</category>
+            <skipBeforeAfter>true</skipBeforeAfter>
+        </intentionAction>
+        <intentionAction>
+            <language>Quarkdown</language>
+            <className>cc.carm.plugin.intellij.quarkdown.lang.intention.CollapseArgumentsIntention</className>
+            <category>Quarkdown</category>
+            <skipBeforeAfter>true</skipBeforeAfter>
+        </intentionAction>
+        <intentionAction>
+            <language>Quarkdown</language>
+            <className>cc.carm.plugin.intellij.quarkdown.lang.intention.AddRequiredArgumentsIntention</className>
+            <category>Quarkdown</category>
+            <skipBeforeAfter>true</skipBeforeAfter>
+        </intentionAction>
+
         <internalFileTemplate name="Quarkdown Empty"/>
         <internalFileTemplate name="Quarkdown Example"/>
 
