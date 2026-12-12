@@ -13,7 +13,6 @@ import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.Document
@@ -379,18 +378,10 @@ class QuarkdownPreviewService(private val project: Project) : Disposable {
      */
     fun buildDocument() {
         val file = previewFile ?: return
-        val executable = QuarkdownCli.resolveExecutable(project)
-        if (executable == null) {
+        if (QuarkdownCli.resolveExecutable(project) == null) {
             showCliMissingNotification()
             return
         }
-        val settings = QuarkdownSettings.getInstance(project)
-        val args = QuarkdownCli.buildRunArgs(
-            executable,
-            File(file.path),
-            outputDir = resolveBuildOutputDir(),
-            extraArgs = settings.state.compileCliArgs.orEmpty(),
-        )
         ApplicationManager.getApplication().invokeLater {
             try {
                 val runManager = RunManager.getInstance(project)
@@ -402,7 +393,7 @@ class QuarkdownPreviewService(private val project: Project) : Disposable {
                 )
                 configuration.isTemporary = true
                 val runConfiguration = configuration.configuration as QuarkdownBuildRunConfiguration
-                runConfiguration.commandLine = args
+                runConfiguration.profile = BuildProfile(BuildProfile.pathFor(project, file.path))
                 runManager.setTemporaryConfiguration(configuration)
                 ProgramRunnerUtil.executeConfiguration(
                     configuration, DefaultRunExecutor.getRunExecutorInstance()
@@ -742,17 +733,7 @@ class QuarkdownPreviewService(private val project: Project) : Disposable {
     private fun resolveBuildOutputDir(): File = resolveOutputRoot()
 
     /** Resolves the configured output directory (relative paths are based on the project dir). */
-    private fun resolveOutputRoot(): File {
-        val settings = QuarkdownSettings.getInstance(project)
-        val configured = settings.state.outputDirectory
-        return if (configured.isNullOrBlank()) {
-            File(PathManager.getSystemPath(), "quarkdown/${sanitize(project.name)}")
-        } else {
-            val f = File(configured)
-            if (f.isAbsolute) f
-            else File(project.basePath ?: System.getProperty("user.home"), configured)
-        }
-    }
+    private fun resolveOutputRoot(): File = BuildProfile.defaultOutput(project)
 
     /** Launches a browser executable directly (custom browser path from settings). */
     private fun launchExternalBrowser(browser: File, url: String) {
