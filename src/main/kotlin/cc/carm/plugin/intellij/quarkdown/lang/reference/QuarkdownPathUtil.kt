@@ -37,7 +37,7 @@ object QuarkdownPathUtil {
         if (trimmed.isEmpty() || BookPaths.external(trimmed)) return null
         if (trimmed.startsWith("@/")) {
             val main = BookService.get(project).current.selection(sourceFile.path).main
-            val path = BookPaths.resolve(main, "public/" + trimmed.drop(2)) ?: return null
+            val path = BookPaths.asset(sourceFile.path, main, trimmed) ?: return null
             return sourceFile.fileSystem.findFileByPath(path)
         }
         if ('%' in trimmed) {

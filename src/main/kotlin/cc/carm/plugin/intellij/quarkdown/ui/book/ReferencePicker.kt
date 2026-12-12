@@ -14,7 +14,9 @@ import cc.carm.plugin.intellij.quarkdown.lang.latex.QuarkdownLatexPreviewSource
 import cc.carm.plugin.intellij.quarkdown.lang.quarkdownSource
 import cc.carm.plugin.intellij.quarkdown.lang.reference.QuarkdownReferenceLabelResolver.Kind
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableParser
+import cc.carm.plugin.intellij.quarkdown.ui.preview.JcefSupport
 import cc.carm.plugin.intellij.quarkdown.ui.preview.QuarkdownLatexPreviewView
+import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.command.WriteCommandAction
@@ -65,7 +67,7 @@ internal class InsertReferenceAction : AuthoringAction(message("qd.ref.open")) {
                 BookReferences.pages(snapshot, file.path, source).onEach { it.outline }
             }
             if (!insertion.isCurrent) return@authoringTask
-            val dialog = ReferencePicker(project, pages, prefix)
+            val dialog = ReferencePicker(project, pages, snapshot.graph.select(file.path, snapshot.preferred).main, prefix)
             if (!dialog.showAndGet()) return@authoringTask
             val item = dialog.chosen ?: return@authoringTask
             val id = dialog.identifier
@@ -105,6 +107,7 @@ internal class InsertReferenceAction : AuthoringAction(message("qd.ref.open")) {
 private class ReferencePicker(
     private val project: Project,
     private val pages: List<BookPage>,
+    private val main: String,
     prefix: String,
 ) : DialogWrapper(project, true) {
     private val items = pages.flatMap { it.outline }.filter { it.id.isNotBlank() || it.labelOffset != null }
@@ -224,7 +227,7 @@ private class ReferencePicker(
                     preview.add(JBScrollPane(JBTable(model)))
                 }
                 Kind.FIGURE -> loadImage(item)
-                Kind.EQUATION -> {
+                Kind.EQUATION -> if (TrustedProjects.isProjectTrusted(project) && JcefSupport.isAvailable() && formula.canRender) {
                     preview.removeAll()
                     preview.add(formula.component)
                     formula.render(raw, QuarkdownLatexPreviewSource.macros(pages.first { it.path == item.owner }.text), true)
@@ -237,7 +240,7 @@ private class ReferencePicker(
     }
 
     private fun loadImage(item: BookElement) {
-        val path = BookPaths.resolve(item.owner, item.path ?: return) ?: return
+        val path = BookPaths.asset(item.owner, main, item.path ?: return) ?: return
         val app = ApplicationManager.getApplication()
         val modality = ModalityState.current()
         val width = JBUI.scale(420)
