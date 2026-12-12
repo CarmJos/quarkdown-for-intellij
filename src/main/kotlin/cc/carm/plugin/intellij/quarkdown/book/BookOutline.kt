@@ -1,6 +1,7 @@
 package cc.carm.plugin.intellij.quarkdown.book
 
 import cc.carm.plugin.intellij.quarkdown.lang.codeblock.QuarkdownCodeBlockSyntax
+import cc.carm.plugin.intellij.quarkdown.lang.contentEnd
 import cc.carm.plugin.intellij.quarkdown.lang.equation.QuarkdownEquationSyntax
 import cc.carm.plugin.intellij.quarkdown.lang.heading.QuarkdownHeadingSyntax
 import cc.carm.plugin.intellij.quarkdown.lang.latex.QuarkdownEquationRegions
@@ -84,6 +85,20 @@ internal object BookOutline {
                     title.ifBlank { m.groupValues[1] }.ifBlank { src.substringAfterLast('/') }, m.groupValues[4],
                     preview = m.value, path = src, labelOffset = after, caption = title))
             }
+        }
+
+        for (call in source.calls) {
+            if (call.name != "image" || call.isChained) continue
+            fun param(name: String, index: Int) = (call.args.firstOrNull { it.paramName == name }
+                ?: call.args.getOrNull(index)?.takeUnless { it.isNamed })?.raw?.trim().orEmpty()
+            val url = param("url", 0)
+            if (url.isBlank() || call.contentEnd > text.length) continue
+            val title = param("title", 2)
+            val id = param("ref", 5)
+            add(BookElement(page.path, call.start, call.contentEnd, Kind.FIGURE,
+                title.ifBlank { param("label", 1) }.ifBlank { url.substringAfterLast('/') }, id,
+                preview = text.substring(call.start, call.contentEnd), path = url, caption = title,
+                labelOffset = if (id.isEmpty() && call.args.none { it.paramName == "ref" }) call.contentEnd else null))
         }
 
         for (region in source.equations) {

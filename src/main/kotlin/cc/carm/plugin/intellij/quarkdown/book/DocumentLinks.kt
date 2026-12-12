@@ -18,6 +18,14 @@ internal data class DocumentLink(
     val call: Call? = null,
 ) {
     val isSource get() = kind == LinkKind.INCLUDE || kind == LinkKind.SUBDOCUMENT
+    val isLibrary get() = kind == LinkKind.INCLUDE && path.none { it == '.' || it == '/' || it == '\\' }
+    val isPublic get() = path.startsWith("@/")
+
+    fun assetPath(owner: String, main: String): String? = when {
+        isLibrary -> null
+        isPublic -> BookPaths.resolve(main, "public/" + path.drop(2))
+        else -> target(owner)
+    }
 
     fun target(owner: String): String? = if (path.isEmpty()) owner else BookPaths.resolve(owner, path)
 }
@@ -30,7 +38,7 @@ internal object BookPaths {
     fun resolve(owner: String, path: String): String? {
         if (external(path) || '\u0000' in path || path.isBlank()) return null
         return try {
-            val relative = path.replace('\\', '/').replace("%20", " ", ignoreCase = true)
+            val relative = path.replace('\\', '/').replace("%20", " ").replace("%28", "(").replace("%29", ")")
             Path.of(owner).resolveSibling(relative).normalize().toString().replace('\\', '/')
         } catch (_: InvalidPathException) {
             null
@@ -55,7 +63,7 @@ internal object DocumentLinks {
         "bibliography" to LinkKind.BIBLIOGRAPHY,
         "read" to LinkKind.READ,
         "csv" to LinkKind.READ,
-        "loadlib" to LinkKind.ASSET,
+        "image" to LinkKind.IMAGE,
     )
 
     fun parse(source: QuarkdownSource): List<DocumentLink> = buildList {
@@ -69,6 +77,14 @@ internal object DocumentLinks {
                 } else if (call.hasBodyArgument) {
                     val start = text.indexOf('\n', call.contentEnd)
                     if (start >= 0) addItems(text, call, start + 1, text.length, body = true)
+                }
+                continue
+            }
+            if (call.name == "font") {
+                for (arg in call.args) {
+                    if (arg.isNamed && arg.paramName !in fontNames) continue
+                    val link = literal(LinkKind.ASSET, arg.raw, arg.rawStart, call) ?: continue
+                    if (link.path.substringAfterLast('.').lowercase() in fontExtensions) add(link)
                 }
                 continue
             }
@@ -107,6 +123,8 @@ internal object DocumentLinks {
         }
     }.sortedBy { it.start }
 
+    val fontExtensions = setOf("ttf", "otf", "ttc", "woff", "woff2")
+    private val fontNames = setOf("main", "heading", "code")
     private val pathNames = setOf("file", "files", "path", "paths", "source", "src", "url")
     private val documentExtensions = setOf("qd", "md")
     private val linkClose = Regex("""[ \t]+(?:(?:"[^"\n]*"|'[^'\n]*')[ \t]*)?\)""")

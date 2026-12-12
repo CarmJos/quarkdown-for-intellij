@@ -31,7 +31,7 @@ object QuarkdownReferenceParser {
     }
 
     private val varRefPattern = Regex("""\.([a-zA-Z][a-zA-Z0-9]*)\b""")
-    private val refBlockPattern = Regex("""\.ref\s*\{\s*([^}]+?)\s*\}""", RegexOption.IGNORE_CASE)
+    private val refBlockPattern = Regex("""\.ref\s*(?:id\s*:\s*)?\{\s*([^}]+?)\s*\}""", RegexOption.IGNORE_CASE)
     private val labelPattern = Regex("""\{#([a-zA-Z0-9_-]+)}""")
     private val varDeclPattern = Regex("""\.var\s*\{\s*([a-zA-Z][a-zA-Z0-9]*)\s*\}""", RegexOption.IGNORE_CASE)
     private val filePattern =
@@ -60,6 +60,13 @@ object QuarkdownReferenceParser {
         if (!bookFunction.containsMatchIn(text)) return emptyList()
         val source = QuarkdownSource(text)
         return buildList {
+            for (call in source.calls) {
+                val ref = call.args.firstOrNull { it.paramName == "ref" } ?: continue
+                val key = ref.raw.trim()
+                if (key.isEmpty() || ref.rawEnd >= text.length || key.any { !it.isLetterOrDigit() && it !in "_-" }) continue
+                val at = ref.rawStart + ref.raw.indexOf(key)
+                add(Anchor(at, at + key.length, key, "label"))
+            }
             for (cite in Bibliography.citations(source)) add(Anchor(cite.start, cite.end, cite.key, "cite"))
             for (link in DocumentLinks.parse(source)) {
                 val name = link.call?.name ?: continue
@@ -70,7 +77,7 @@ object QuarkdownReferenceParser {
         }
     }
 
-    private val bookFunction = Regex("""\.(?:cite|bibliography|includeall|subdocument)\b""", RegexOption.IGNORE_CASE)
+    private val bookFunction = Regex("""\.(?:cite|bibliography|includeall|subdocument)\b|\bref\s*:""", RegexOption.IGNORE_CASE)
 
     /** `{#id}` label declarations. */
     private fun labelAnchors(fileText: String): List<Anchor> {

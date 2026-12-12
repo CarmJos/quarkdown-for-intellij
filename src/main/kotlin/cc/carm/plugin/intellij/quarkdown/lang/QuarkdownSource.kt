@@ -105,6 +105,17 @@ internal class QuarkdownSource(val text: String) {
         }.sortedBy { it.start }
     }
 
+    fun inComment(offset: Int): Boolean {
+        val index = literals.binarySearch {
+            when {
+                it.last < offset -> -1
+                it.first > offset -> 1
+                else -> 0
+            }
+        }
+        return index >= 0 && text.startsWith("<!--", literals[index].first)
+    }
+
     fun isEscaped(offset: Int): Boolean {
         var i = offset
         while (i > 0 && text[i - 1] == '\\') i--
