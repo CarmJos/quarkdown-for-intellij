@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'">
+  <link rel="stylesheet" href="lib/katex/katex.min.css">
+  <script src="lib/katex/katex.min.js"></script>
+  <style>
+    html, body { margin: 0; overflow: hidden; }
+    body { padding-top: 8px; }
+    #stage { height: 100vh; }
+    #formula { display: inline-block; font-size: 32px; white-space: nowrap; padding: 5px 9px; }
+    #formula .katex-display { margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="stage"><div id="formula"></div></div>
+  <script>
+    const box = document.getElementById("formula");
+    let current = 0;
+    window.renderFormula = (id, tex, display, macros, foreground, background) => {
+        current = id;
+        document.getElementById("stage").style.backgroundColor = background;
+        box.style.color = foreground;
+        try {
+            katex.render(tex, box, {
+                displayMode: display, output: "html", throwOnError: true, macros,
+                trust: false, maxExpand: 600, maxSize: 12
+            });
+        } catch (_) {
+            document.title = id + ":0:0";
+            return;
+        }
+        // Force layout before waiting for the particular fonts this formula requested.
+        box.getBoundingClientRect();
+        document.fonts.ready.then(() => {
+            if (current !== id) return;
+            // A different canvas colour invalidates the entire previous frame, including
+            // the pixels outside a smaller formula. The top 8px identify the new paint.
+            document.body.style.backgroundColor = "#" + ((id * 0x79a735) & 0xffffff).toString(16).padStart(6, "0");
+            const bounds = box.getBoundingClientRect();
+            document.title = id + ":" + Math.ceil(bounds.width) + ":" + Math.ceil(bounds.height);
+        });
+    };
+    document.title = typeof katex === "object" ? "ready" : "unavailable";
+  </script>
+</body>
+</html>

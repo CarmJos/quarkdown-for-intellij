@@ -5,6 +5,7 @@ import cc.carm.plugin.intellij.quarkdown.lang.lsp.QuarkdownLspServerManager
 import cc.carm.plugin.intellij.quarkdown.lang.preview.QuarkdownCli
 import cc.carm.plugin.intellij.quarkdown.lang.preview.QuarkdownPreviewService
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableEditorProvider
+import cc.carm.plugin.intellij.quarkdown.ui.math.FormulaPreviews
 import com.intellij.icons.AllIcons
 import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.components.service
@@ -58,6 +59,7 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
         if (pathAtOpen != newPath) {
             pathAtOpen = newPath
             QuarkdownLspServerManager.getInstance(project).restart()
+            project.service<FormulaPreviews>().update(reset = true)
         }
         // Preview-mode toggles (auto-open browser / disable built-in preview) must reach the
         // preview panel immediately, without waiting for a server state change.
