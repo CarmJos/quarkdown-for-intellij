@@ -52,7 +52,6 @@ import javax.swing.JList
 import javax.swing.JPanel
 import javax.swing.KeyStroke
 import javax.swing.ListSelectionModel
-import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
 import javax.swing.table.DefaultTableModel
 
@@ -250,7 +249,7 @@ private class ReferencePicker(
             app.invokeLater({
                 if (!isDisposed && chosen === item) {
                     preview.removeAll()
-                    preview.add(JBLabel(icon, SwingConstants.CENTER))
+                    preview.add(ThumbnailLabel(icon))
                     preview.revalidate()
                     preview.repaint()
                 }

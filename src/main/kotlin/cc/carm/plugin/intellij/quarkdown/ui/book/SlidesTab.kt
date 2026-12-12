@@ -13,7 +13,6 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.ui.ColorUtil
-import com.intellij.ui.SearchTextField
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
@@ -36,13 +35,12 @@ import javax.swing.ScrollPaneConstants
 import javax.swing.SwingUtilities
 
 internal class SlidesTab(project: Project) : BookTab(project, message("qd.slides.title")), CaretListener {
-    private val search = SearchTextField(false)
+    private val search = bookSearch(message("qd.slides.search"))
     private val rows = DefaultListModel<Slide>()
     private val items = JBList(rows)
     private val counter = JBLabel()
 
     init {
-        search.textEditor.emptyText.text = message("qd.slides.search")
         search.textEditor.onTextChanged { render() }
         items.selectionMode = ListSelectionModel.SINGLE_SELECTION
         items.cellRenderer = SlideCard()
@@ -70,7 +68,7 @@ internal class SlidesTab(project: Project) : BookTab(project, message("qd.slides
         add(JPanel(MigLayout("insets 6 8 6 8, fillx", "[grow,fill][][]")).apply {
             add(search, "width 65:180")
             add(counter)
-            add(buttons)
+            add(buttons, "width pref!")
         }, BorderLayout.NORTH)
         add(JBScrollPane(items).apply {
             border = JBUI.Borders.empty()
@@ -149,6 +147,9 @@ internal class SlidesTab(project: Project) : BookTab(project, message("qd.slides
         override fun getListCellRendererComponent(
             list: JList<out Slide>, value: Slide, index: Int, selected: Boolean, focused: Boolean,
         ): Component {
+            val width = if (list.width <= 0) JBUI.scale(166)
+                else (list.width - JBUI.scale(146)).coerceIn(JBUI.scale(114), JBUI.scale(166))
+            if (preview.preferredSize.width != width) preview.preferredSize = java.awt.Dimension(width, JBUI.scale(104))
             background = if (selected) list.selectionBackground else list.background
             headline.foreground = if (selected) list.selectionForeground else list.foreground
             excerpt.foreground = headline.foreground
