@@ -91,6 +91,22 @@
             <skipBeforeAfter>true</skipBeforeAfter>
         </intentionAction>
 
+        <intentionAction>
+            <language>Quarkdown</language>
+            <className>cc.carm.plugin.intellij.quarkdown.lang.intention.ExtractVariableIntention</className>
+            <category>Quarkdown</category>
+            <skipBeforeAfter>true</skipBeforeAfter>
+        </intentionAction>
+        <intentionAction>
+            <language>Quarkdown</language>
+            <className>cc.carm.plugin.intellij.quarkdown.lang.intention.WrapFunctionIntention</className>
+            <category>Quarkdown</category>
+            <skipBeforeAfter>true</skipBeforeAfter>
+        </intentionAction>
+
+        <defaultLiveTemplates file="/liveTemplates/Quarkdown.xml"/>
+        <liveTemplateContext contextId="QUARKDOWN"
+                             implementation="cc.carm.plugin.intellij.quarkdown.lang.QuarkdownTemplateContext"/>
         <internalFileTemplate name="Quarkdown Empty"/>
         <internalFileTemplate name="Quarkdown Example"/>
 
@@ -509,6 +525,11 @@
                     class="cc.carm.plugin.intellij.quarkdown.action.heading.InsertHeadingAction">
                 <keyboard-shortcut first-keystroke="control shift H" keymap="$default"/>
             </action>
+            <separator/>
+            <action id="Quarkdown.ExtractVariable"
+                    class="cc.carm.plugin.intellij.quarkdown.lang.intention.ExtractVariableAction"/>
+            <action id="Quarkdown.WrapFunction"
+                    class="cc.carm.plugin.intellij.quarkdown.lang.intention.WrapFunctionAction"/>
             <separator/>
             <!-- Text formatting -->
             <action id="Quarkdown.ToggleBold"

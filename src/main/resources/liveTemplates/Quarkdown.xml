@@ -1,0 +1,102 @@
+<templateSet group="Quarkdown">
+    <template name="qdvar" value=".var {$NAME$} {$VALUE$}&#10;&#10;.$NAME$$END$" key="qd.snippet.qdvar"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="NAME" expression="" defaultValue="&quot;myValue&quot;" alwaysStopAt="true"/>
+        <variable name="VALUE" expression="" defaultValue="&quot;Text&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdref" value=".ref {$ID$}$END$" key="qd.snippet.qdref"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="ID" expression="" defaultValue="&quot;section&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdsection" value="# $TITLE$ {#$ID$}&#10;&#10;$END$" key="qd.snippet.qdsection"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="TITLE" expression="" defaultValue="&quot;Title&quot;" alwaysStopAt="true"/>
+        <variable name="ID" expression="" defaultValue="&quot;section&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdrow" value=".row gap:{$GAP$}&#10;    $LEFT$&#10;&#10;    $RIGHT$$END$" key="qd.snippet.qdrow"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="GAP" expression="" defaultValue="&quot;1cm&quot;" alwaysStopAt="true"/>
+        <variable name="LEFT" expression="" defaultValue="&quot;Left&quot;" alwaysStopAt="true"/>
+        <variable name="RIGHT" expression="" defaultValue="&quot;Right&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdcolumn" value=".column gap:{$GAP$}&#10;    $TOP$&#10;&#10;    $BOTTOM$$END$" key="qd.snippet.qdcolumn"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="GAP" expression="" defaultValue="&quot;1cm&quot;" alwaysStopAt="true"/>
+        <variable name="TOP" expression="" defaultValue="&quot;Top&quot;" alwaysStopAt="true"/>
+        <variable name="BOTTOM" expression="" defaultValue="&quot;Bottom&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdcolumns" value=".pageformat columns:{$COUNT$}&#10;&#10;$END$" key="qd.snippet.qdcolumns"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="COUNT" expression="" defaultValue="&quot;2&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdimage" value="![$ALT$]($PATH$ &quot;$CAPTION$&quot;) {#$ID$}$END$" key="qd.snippet.qdimage"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="ALT" expression="" defaultValue="&quot;Description&quot;" alwaysStopAt="true"/>
+        <variable name="PATH" expression="" defaultValue="&quot;assets/figure.png&quot;" alwaysStopAt="true"/>
+        <variable name="CAPTION" expression="" defaultValue="&quot;Figure&quot;" alwaysStopAt="true"/>
+        <variable name="ID" expression="" defaultValue="&quot;figure&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdtable" value="| $KEY$ | $VALUE$ |&#10;| :--- | ---: |&#10;| $NAME$ | $NUMBER$ |$END$" key="qd.snippet.qdtable"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="KEY" expression="" defaultValue="&quot;Name&quot;" alwaysStopAt="true"/>
+        <variable name="VALUE" expression="" defaultValue="&quot;Value&quot;" alwaysStopAt="true"/>
+        <variable name="NAME" expression="" defaultValue="&quot;A&quot;" alwaysStopAt="true"/>
+        <variable name="NUMBER" expression="" defaultValue="&quot;1&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdrows" value=".tablebyrows {&#10;    - $KEY$&#10;    - $VALUE$&#10;}&#10;    - - $NAME$&#10;      - $NUMBER$$END$" key="qd.snippet.qdrows"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="KEY" expression="" defaultValue="&quot;Name&quot;" alwaysStopAt="true"/>
+        <variable name="VALUE" expression="" defaultValue="&quot;Value&quot;" alwaysStopAt="true"/>
+        <variable name="NAME" expression="" defaultValue="&quot;A&quot;" alwaysStopAt="true"/>
+        <variable name="NUMBER" expression="" defaultValue="&quot;1&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdeq" value="$$ $EXPR$ $$$END$" key="qd.snippet.qdeq"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="EXPR" expression="" defaultValue="&quot;E = mc^2&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdinclude" value=".include {$FILE$}$END$" key="qd.snippet.qdinclude"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="FILE" expression="" defaultValue="&quot;chapters/chapter.qd&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+    <template name="qdcall" value=".$FUNCTION$ {$VALUE$}$END$" key="qd.snippet.qdcall"
+              resource-bundle="messages.QuarkdownBundle" toReformat="false" toShortenFQNames="false">
+        <variable name="FUNCTION" expression="" defaultValue="&quot;uppercase&quot;" alwaysStopAt="true"/>
+        <variable name="VALUE" expression="" defaultValue="&quot;Text&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="QUARKDOWN" value="true"/>
+        </context>
+    </template>
+</templateSet>
