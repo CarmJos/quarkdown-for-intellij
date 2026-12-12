@@ -37,6 +37,8 @@ import org.cef.network.CefRequest
 import java.awt.BorderLayout
 import java.awt.Cursor
 import java.awt.FlowLayout
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.awt.GridBagLayout
 import java.io.File
 import javax.swing.Box
@@ -46,7 +48,6 @@ import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.JProgressBar
-import javax.swing.SwingConstants
 import javax.swing.Timer
 import kotlin.math.roundToInt
 
@@ -85,9 +86,9 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
         isVisible = false
     }
 
-    private val statusLabel = JBLabel().apply {
-        border = JBUI.Borders.empty(2, 8)
-        foreground = UIUtil.getContextHelpForeground()
+    private val statusLabel = PreviewStatusLabel()
+    private val browserButton = JButton(QuarkdownBundle.message("quarkdown.preview.builtin.disabled.open.browser")).apply {
+        addActionListener { service.openInBrowser() }
     }
 
     /** Text field + browse button for the previewed file. Empty text = "auto". */
@@ -110,13 +111,15 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
         foreground = UIUtil.getContextHelpForeground()
     }
 
+    private val zoomControls = createZoomControls()
+
     /** Container swapped between the embedded browser and the "preview in a browser" prompt. */
     private val contentContainer = JPanel(BorderLayout())
 
-    /** Wrapper around the JCEF component (or a JCEF-unavailable placeholder). */
+    /** The browser wrapper is created only when JCEF is present. */
     private val browserWrapper: JComponent by lazy { createContent() }
 
-    /** Prompt shown while the built-in preview is disabled in Settings. */
+    /** Prompt shown without JCEF or while the built-in preview is disabled in Settings. */
     private val builtinDisabledPanel: JComponent by lazy { createBuiltinDisabledPanel() }
 
     /** Which component [contentContainer] currently holds; `null` until first populated. */
@@ -186,13 +189,13 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
                     errorText: String,
                     failedUrl: String,
                 ) {
-                    if (failedUrl.contains("localhost")) {
+                    if (frame.isMain && failedUrl.startsWith("http://localhost:") && errorCode != CefLoadHandler.ErrorCode.ERR_ABORTED) {
                         ApplicationManager.getApplication().invokeLater {
-                            if (service.state != QuarkdownPreviewService.State.RUNNING) {
-                                statusLabel.text = QuarkdownBundle.message(
+                            if (service.state == QuarkdownPreviewService.State.RUNNING) {
+                                statusLabel.display(QuarkdownBundle.message(
                                     "quarkdown.preview.status.load.error",
                                     errorText.ifBlank { errorCode.name },
-                                )
+                                ), QuarkdownBundle.message("qd.preview.error"))
                             }
                         }
                     }
@@ -227,9 +230,22 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
     // ------------------------------------------------------------------
 
     private fun createToolbarRow(): JComponent {
-        val panel = JPanel(BorderLayout())
+        val layout = BorderLayout()
+        val panel = JPanel(layout)
+        val selector = createFileSelector()
         panel.add(createToolbar(), BorderLayout.WEST)
-        panel.add(createFileSelector(), BorderLayout.CENTER)
+        panel.add(selector, BorderLayout.CENTER)
+        panel.addComponentListener(object : ComponentAdapter() {
+            override fun componentResized(e: ComponentEvent) {
+                val position = if (panel.width < JBUI.scale(440)) BorderLayout.SOUTH else BorderLayout.CENTER
+                if (layout.getConstraints(selector) == position) return
+                // Reflow without detaching the text field or losing its caret.
+                layout.removeLayoutComponent(selector)
+                layout.addLayoutComponent(selector, position)
+                panel.revalidate()
+                panel.repaint()
+            }
+        })
         return panel
     }
 
@@ -248,6 +264,7 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
     private fun createFileSelector(): JComponent {
         val label = JBLabel(QuarkdownBundle.message("quarkdown.preview.file.selector"))
         label.border = JBUI.Borders.empty(0, 4)
+        label.labelFor = fileField.textField
 
         val descriptor = FileChooserDescriptorFactory.singleFile()
             .withExtensionFilter(QuarkdownFileType.INSTANCE)
@@ -293,57 +310,34 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
         return project.basePath?.let(fileSystem::findFileByPath)
     }
 
-    private fun createContent(): JComponent {
-        val b = browser
-        if (b != null) {
-            val wrapper = JPanel(BorderLayout())
-            wrapper.add(b.component, BorderLayout.CENTER)
-            return wrapper
-        }
-        // JCEF unavailable (headless / not supported): explain how to proceed.
-        return JBLabel(
-            QuarkdownBundle.message("quarkdown.preview.status.jcef.unavailable"),
-            SwingConstants.CENTER
-        ).apply {
-            border = JBUI.Borders.empty(24)
-        }
+    private fun createContent(): JComponent = JPanel(BorderLayout()).apply {
+        browser?.let { add(it.component, BorderLayout.CENTER) }
     }
 
-    /**
-     * Centered prompt shown when the built-in preview is disabled: a message plus buttons
-     * to open the external browser or re-enable the embedded preview.
-     */
     private fun createBuiltinDisabledPanel(): JComponent {
-        val message = JBLabel(QuarkdownBundle.message("quarkdown.preview.builtin.disabled.message")).apply {
-            horizontalAlignment = SwingConstants.CENTER
-        }
-
-        val openBrowserButton = JButton(
-            QuarkdownBundle.message("quarkdown.preview.builtin.disabled.open.browser")
-        ).apply {
-            addActionListener { service.openInBrowser() }
-        }
-
-        val enableBuiltinButton = JButton(
-            QuarkdownBundle.message("quarkdown.preview.builtin.disabled.enable")
-        ).apply {
-            addActionListener { service.setBuiltinPreviewDisabled(false) }
-        }
-
-        val buttons = JPanel(FlowLayout(FlowLayout.CENTER, 8, 0)).apply {
-            isOpaque = false
-            add(openBrowserButton)
-            add(enableBuiltinButton)
-        }
-
+        val unavailable = browser == null
+        val title = if (unavailable) "qd.preview.missing" else "quarkdown.preview.builtin.disabled.message"
         val column = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             isOpaque = false
-            add(message)
-            add(Box.createVerticalStrut(JBUI.scale(12)))
-            add(buttons)
         }
-
+        fun row(component: JComponent) {
+            if (column.componentCount > 0) column.add(Box.createVerticalStrut(JBUI.scale(10)))
+            component.alignmentX = JComponent.CENTER_ALIGNMENT
+            column.add(component)
+        }
+        row(JBLabel(QuarkdownBundle.message(title)))
+        if (unavailable) {
+            row(JBLabel(QuarkdownBundle.message("qd.preview.missing.hint")).apply {
+                foreground = UIUtil.getContextHelpForeground()
+            })
+        }
+        row(browserButton)
+        if (!unavailable) {
+            row(JButton(QuarkdownBundle.message("quarkdown.preview.builtin.disabled.enable")).apply {
+                addActionListener { service.setBuiltinPreviewDisabled(false) }
+            })
+        }
         return JPanel(GridBagLayout()).apply {
             isOpaque = false
             add(column)
@@ -355,7 +349,7 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
      * browser" prompt, based on the "Do not use the built-in preview browser" setting.
      */
     private fun updateBuiltinPreviewMode() {
-        val showPrompt = service.builtinPreviewDisabled
+        val showPrompt = browser == null || service.builtinPreviewDisabled
         if (contentShowsPrompt == showPrompt) return
         contentShowsPrompt = showPrompt
         contentContainer.removeAll()
@@ -372,7 +366,7 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
             add(syncToggle)
         }, BorderLayout.WEST)
         bar.add(statusLabel, BorderLayout.CENTER)
-        bar.add(createZoomControls(), BorderLayout.EAST)
+        bar.add(zoomControls, BorderLayout.EAST)
         return bar
     }
 
@@ -380,7 +374,7 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
         toolTipText = QuarkdownBundle.message("quarkdown.preview.view.log")
         preferredSize = JBUI.size(30, 28)
         isContentAreaFilled = false
-        isFocusPainted = false
+        accessibleContext.accessibleName = toolTipText
         border = JBUI.Borders.empty(2, 2, 2, 6)
         cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
         addActionListener { showFullLog() }
@@ -407,7 +401,7 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
             this.toolTipText = tooltip
             preferredSize = JBUI.size(30, 28)
             isContentAreaFilled = false
-            isFocusPainted = false
+            accessibleContext.accessibleName = tooltip
             border = JBUI.Borders.empty(2, 1)
             addActionListener { action() }
         }
@@ -427,14 +421,17 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
         if (text.isEmpty()) {
             // Empty = "auto" (follow the active editor); the hint shows the current file.
             service.setSelectedFile(null)
+            renderStatus(service.state)
             return
         }
         val file = resolveQdFile(text)
         if (file == null) {
-            statusLabel.text = QuarkdownBundle.message("quarkdown.preview.file.selector.invalid", text)
+            statusLabel.display(QuarkdownBundle.message("quarkdown.preview.file.selector.invalid", text),
+                QuarkdownBundle.message("qd.preview.invalid"))
             return
         }
         service.setSelectedFile(file)
+        renderStatus(service.state)
     }
 
     private fun resolveQdFile(text: String): VirtualFile? {
@@ -499,7 +496,7 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
     // State rendering
     // ------------------------------------------------------------------
 
-    private fun updateForState(state: QuarkdownPreviewService.State) {
+    private fun renderStatus(state: QuarkdownPreviewService.State): String {
         val text = when (state) {
             QuarkdownPreviewService.State.STOPPED ->
                 if (service.previewFile == null) {
@@ -517,11 +514,23 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
             QuarkdownPreviewService.State.ERROR ->
                 service.lastError ?: QuarkdownBundle.message("quarkdown.preview.status.error.generic")
         }
-        statusLabel.text = if (state == QuarkdownPreviewService.State.RUNNING) {
-            QuarkdownBundle.message("qd.preview.running", service.port.toString())
-        } else text
-        statusLabel.toolTipText = text
-        syncToggle.isVisible = sync != null && !service.builtinPreviewDisabled
+        val port = service.port.toString()
+        when (state) {
+            QuarkdownPreviewService.State.RUNNING -> statusLabel.display(
+                text, QuarkdownBundle.message("qd.preview.running", port), "localhost:$port", port)
+            QuarkdownPreviewService.State.STARTING -> statusLabel.display(text, QuarkdownBundle.message("qd.preview.starting"))
+            QuarkdownPreviewService.State.ERROR -> statusLabel.display(text, QuarkdownBundle.message("qd.preview.error"))
+            QuarkdownPreviewService.State.STOPPED -> statusLabel.display(text,
+                QuarkdownBundle.message(if (service.previewFile == null) "qd.preview.empty" else "qd.preview.stopped"))
+        }
+        return text
+    }
+
+    private fun updateForState(state: QuarkdownPreviewService.State) {
+        val text = renderStatus(state)
+        val embedded = sync != null && !service.builtinPreviewDisabled
+        syncToggle.isVisible = embedded
+        zoomControls.isVisible = embedded
         if (state != QuarkdownPreviewService.State.RUNNING || service.builtinPreviewDisabled) sync?.reload()
 
         updateBuiltinPreviewMode()
@@ -549,9 +558,9 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
         } finally {
             updatingFileField = false
         }
-        if (service.state == QuarkdownPreviewService.State.STOPPED && file != null) {
-            statusLabel.text = QuarkdownBundle.message("quarkdown.preview.status.stopped")
-        }
+        fileField.textField.toolTipText = file?.presentableUrl ?: autoFileText()
+        browserButton.isEnabled = file != null
+        renderStatus(service.state)
         toolbar?.updateActionsAsync()
     }
 
