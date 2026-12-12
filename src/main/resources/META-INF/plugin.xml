@@ -526,8 +526,8 @@
                     class="cc.carm.plugin.intellij.quarkdown.action.text.LinkInsertAction"
                     icon="cc.carm.plugin.intellij.quarkdown.QuarkdownIcons.TEXT_LINK"/>
         </group>
-        <group id="Quarkdown.EditorActions" popup="true"
-               class="cc.carm.plugin.intellij.quarkdown.action.EditorActionsGroup">
+        <group id="Quarkdown.Authoring" popup="true"
+               class="cc.carm.plugin.intellij.quarkdown.book.AuthoringGroup">
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
             <group id="Quarkdown.MainDocument" popup="true"
                    class="cc.carm.plugin.intellij.quarkdown.book.MainDocumentGroup">
@@ -536,16 +536,23 @@
                 <action id="Quarkdown.FollowEditor" class="cc.carm.plugin.intellij.quarkdown.book.FollowEditorAction"/>
             </group>
             <separator/>
+            <action id="Quarkdown.ExtractVariable"
+                    class="cc.carm.plugin.intellij.quarkdown.lang.intention.ExtractVariableAction"/>
+            <action id="Quarkdown.WrapFunction"
+                    class="cc.carm.plugin.intellij.quarkdown.lang.intention.WrapFunctionAction"/>
+            <separator/>
+            <action id="Quarkdown.ExtractChapter" class="cc.carm.plugin.intellij.quarkdown.book.ExtractChapterAction"/>
+            <action id="Quarkdown.InlineChapter" class="cc.carm.plugin.intellij.quarkdown.book.InlineChapterAction"/>
+        </group>
+
+        <group id="Quarkdown.EditorActions" popup="true"
+               class="cc.carm.plugin.intellij.quarkdown.action.EditorActionsGroup">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
             <!-- Headings -->
             <action id="Quarkdown.InsertHeading"
                     class="cc.carm.plugin.intellij.quarkdown.action.heading.InsertHeadingAction">
                 <keyboard-shortcut first-keystroke="control shift H" keymap="$default"/>
             </action>
-            <separator/>
-            <action id="Quarkdown.ExtractVariable"
-                    class="cc.carm.plugin.intellij.quarkdown.lang.intention.ExtractVariableAction"/>
-            <action id="Quarkdown.WrapFunction"
-                    class="cc.carm.plugin.intellij.quarkdown.lang.intention.WrapFunctionAction"/>
             <separator/>
             <!-- Text formatting -->
             <action id="Quarkdown.ToggleBold"
