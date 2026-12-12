@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-12
+
 - `fix(compatibility)` Use stable IntelliJ APIs for parameter hints, table controls, preview file selection and navigation.
     - Parameter hints now use the IDE's declarative inlay settings. If you previously disabled these hints, you may need to turn them off again under **Editor → Inlay Hints**.
     - To hide the table controls, clear **Show row and column handles for tables** in the Quarkdown settings.
@@ -163,7 +165,8 @@ After two rounds of pre-release iterations, this version brings a mature, battle
 
 - `feat` initial release: Quarkdown syntax support for IntelliJ IDEA
 
-[Unreleased]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.3.3...HEAD
+[1.3.3]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.2.1...v1.3.0
