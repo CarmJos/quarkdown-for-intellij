@@ -61,6 +61,9 @@ internal object BookReferences {
     fun addLabel(page: BookPage, item: BookElement, id: String): SourceChange? {
         if (item.id.isNotBlank() || item.owner != page.path) return null
         val at = item.labelOffset ?: return null
+        if (item.kind == Kind.FIGURE && item.preview.startsWith(".image")) {
+            return SourceChange(at, at, " ref:{$id}")
+        }
         val before = if (item.kind == Kind.TABLE && item.caption.isBlank()) "\n" else " "
         return SourceChange(at, at, "$before{#$id}")
     }

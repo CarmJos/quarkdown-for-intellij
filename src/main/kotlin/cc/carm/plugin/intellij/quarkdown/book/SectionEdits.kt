@@ -82,7 +82,8 @@ internal object SectionEdits {
         if (Path.of(from).parent == Path.of(to).parent) return body
         val content = StringBuilder(body)
         for (link in BookPage(from, body).links.asReversed()) {
-            if (link.path.isEmpty() || Path.of(link.target(from) ?: continue).root != Path.of(to).root) continue
+            if (link.isPublic || link.isLibrary || link.path.isEmpty()) continue
+            if (Path.of(link.target(from) ?: continue).root != Path.of(to).root) continue
             if (link.path.startsWith('/') || link.path.startsWith('\\') || link.path.getOrNull(1) == ':') continue
             val path = BookPaths.relative(to, link.target(from) ?: continue)
             val escaped = if (link.call == null && body.getOrNull(link.start - 1) != '<') path.replace(" ", "%20") else path

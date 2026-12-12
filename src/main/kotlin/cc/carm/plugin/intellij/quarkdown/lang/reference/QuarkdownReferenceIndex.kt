@@ -63,7 +63,7 @@ class QuarkdownReferenceIndex : FileBasedIndexExtension<String, List<QuarkdownRe
 
     override fun getName(): ID<String, List<Anchor>> = NAME
 
-    override fun getVersion(): Int = 2
+    override fun getVersion(): Int = 3
 
     override fun getIndexer(): DataIndexer<String, List<Anchor>, FileContent> =
         DataIndexer { inputData ->

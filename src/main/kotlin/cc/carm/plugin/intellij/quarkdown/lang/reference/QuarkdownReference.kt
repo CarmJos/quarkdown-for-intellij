@@ -142,8 +142,10 @@ class QuarkdownReference(
         if (id.isEmpty()) return null
         val escaped = Regex.escape(id)
         val pattern = when (referenceType) {
-            "ref" -> Regex("""\{#\s*($escaped)\s*}""", RegexOption.IGNORE_CASE)
-            "label" -> Regex("""\.ref\s*\{\s*($escaped)\s*\}""", RegexOption.IGNORE_CASE)
+            "ref" -> return QuarkdownReferenceAnchors.of(file).firstOrNull {
+                it.referenceType == "label" && it.referenceText.equals(id, true)
+            }?.let { TextRange(it.start, it.end) }
+            "label" -> Regex("""\.ref\s*(?:id\s*:\s*)?\{\s*($escaped)\s*\}""", RegexOption.IGNORE_CASE)
             "var" -> Regex("""\.var\s*\{\s*($escaped)\s*\}""", RegexOption.IGNORE_CASE)
             else -> return null
         }
@@ -156,7 +158,7 @@ class QuarkdownReference(
     private fun findAllRefUsages(project: Project, sourceFile: VirtualFile): List<PsiElement> {
         val id = referenceText.trim().lowercase()
         if (id.isEmpty()) return emptyList()
-        val pattern = Regex("""\.ref\s*\{\s*([^}]+?)\s*\}""", RegexOption.IGNORE_CASE)
+        val pattern = Regex("""\.ref\s*(?:id\s*:\s*)?\{\s*([^}]+?)\s*\}""", RegexOption.IGNORE_CASE)
         val result = mutableListOf<PsiElement>()
         val qdFiles = QuarkdownReferenceFiles.collect(project, element.containingFile, anchorId = id)
         for (psiFile in qdFiles) {
@@ -174,7 +176,7 @@ class QuarkdownReference(
     private fun resolveFirstUsage(project: Project, sourceFile: VirtualFile): PsiElement? {
         val id = referenceText.trim().lowercase()
         if (id.isEmpty()) return null
-        val pattern = Regex("""\.ref\s*\{\s*([^}]+?)\s*\}""", RegexOption.IGNORE_CASE)
+        val pattern = Regex("""\.ref\s*(?:id\s*:\s*)?\{\s*([^}]+?)\s*\}""", RegexOption.IGNORE_CASE)
         return findElementInQdFiles(project, pattern, id) { match ->
             match.groupValues[1].trim().lowercase() == id
         }
@@ -342,10 +344,13 @@ class QuarkdownReference(
         if (id.isEmpty()) return null
         val escapedId = Regex.escape(id)
 
-        // 1) Look for `{#id}` label declaration (case-insensitive id).
-        val labelPattern = Regex("""\{#\s*$escapedId\s*}""", RegexOption.IGNORE_CASE)
-        findElementInQdFiles(project, labelPattern, id) { true }
-            ?.let { return it }
+        // Labels on markup and named ref arguments share a namespace.
+        for (file in QuarkdownReferenceFiles.collect(project, element.containingFile, anchorId = id)) {
+            val target = QuarkdownReferenceAnchors.of(file).firstOrNull {
+                it.referenceType == "label" && it.referenceText.equals(id, true)
+            } ?: continue
+            return file.findElementAt(target.start) ?: file
+        }
 
         // 2) Look for a heading whose text or trailing `{#id}` matches the id.
         // NOTE: heading slugs are not indexed (only explicit anchors are), so this scan
