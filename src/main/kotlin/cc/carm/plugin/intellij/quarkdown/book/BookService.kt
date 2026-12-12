@@ -119,10 +119,11 @@ internal class BookService(private val project: Project, private val scope: Coro
                     for (file in open) {
                         val page = graph.pages[file.path] ?: continue
                         if (page.citations.isEmpty()) continue
-                        val psi = readAction {
-                            if (file.isValid) PsiManager.getInstance(project).findFile(file) else null
-                        } ?: continue
-                        withContext(Dispatchers.EDT) { refreshHighlighting(psi, "quarkdown bibliography changed") }
+                        readAction {
+                            if (file.isValid) PsiManager.getInstance(project).findFile(file)?.let {
+                                refreshHighlighting(it, "quarkdown bibliography changed")
+                            }
+                        }
                     }
                 }
             }
