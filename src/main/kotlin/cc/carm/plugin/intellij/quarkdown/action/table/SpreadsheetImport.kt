@@ -1,0 +1,173 @@
+package cc.carm.plugin.intellij.quarkdown.action.table
+
+import cc.carm.plugin.intellij.quarkdown.QuarkdownBundle.message
+import cc.carm.plugin.intellij.quarkdown.action.AuthoringAction
+import cc.carm.plugin.intellij.quarkdown.action.EditorInsertion
+import cc.carm.plugin.intellij.quarkdown.action.authoringTask
+import cc.carm.plugin.intellij.quarkdown.action.editorMessage
+import cc.carm.plugin.intellij.quarkdown.lang.lexer.QuarkdownTokenTypes
+import cc.carm.plugin.intellij.quarkdown.lang.table.DelimitedTable
+import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableByRows
+import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableParser
+import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.fileChooser.FileChooser
+import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.ComboBox
+import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.ui.components.JBCheckBox
+import com.intellij.ui.components.JBLabel
+import com.intellij.ui.components.JBScrollPane
+import com.intellij.ui.table.JBTable
+import com.intellij.util.ui.JBUI
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import net.miginfocom.swing.MigLayout
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import javax.swing.JComponent
+import javax.swing.JPanel
+import javax.swing.JTable
+import javax.swing.table.AbstractTableModel
+
+internal class ImportSpreadsheetAction : AuthoringAction(message("qd.sheet.import")) {
+    override fun perform(project: Project, editor: Editor, file: VirtualFile) {
+        val descriptor = FileChooserDescriptorFactory.singleFile()
+            .withExtensionFilter(message("qd.sheet.files"), "csv", "tsv")
+            .withTitle(message("qd.sheet.import"))
+        FileChooser.chooseFile(descriptor, project, editor.contentComponent, file.parent) { selected ->
+            SpreadsheetImport.file(editor, File(selected.path))
+        }
+    }
+}
+
+internal object SpreadsheetImport {
+    fun supports(file: File) = file.extension.lowercase() in setOf("csv", "tsv")
+
+    fun file(editor: Editor, source: File) {
+        val project = editor.project ?: return
+        val target = EditorInsertion(editor)
+        project.authoringTask {
+            val input = withContext(Dispatchers.IO) { readSheet(source) }
+            if (editor.isDisposed) return@authoringTask
+            when {
+                !target.isCurrent -> project.editorMessage(message("qd.edit.stale"))
+                input == null -> project.editorMessage(message("qd.sheet.invalid"))
+                else -> show(target, input.first, input.second)
+            }
+        }
+    }
+
+    /** Support UTF-8 and BOM-marked UTF-16 exports. Refuse malformed data instead of replacing characters. */
+    internal fun readSheet(source: File): Pair<String, List<List<String>>>? {
+        if (!supports(source) || !source.isFile || source.length() > DelimitedTable.MAX_BYTES) return null
+        val raw = try {
+            val bytes = source.inputStream().use { it.readNBytes(DelimitedTable.MAX_BYTES + 1) }
+            if (bytes.size > DelimitedTable.MAX_BYTES) return null
+            val charset = when (bytes.take(2)) {
+                listOf((-1).toByte(), (-2).toByte()), listOf((-2).toByte(), (-1).toByte()) -> Charsets.UTF_16
+                else -> Charsets.UTF_8
+            }
+            charset.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
+        } catch (_: IOException) {
+            return null
+        }
+        val delimiter = if (source.extension.equals("tsv", true)) '\t' else ','
+        val rows = if (delimiter == '\t') DelimitedTable.parse(raw, delimiter)
+        else DelimitedTable.detect(raw, explicit = true) ?: DelimitedTable.parse(raw, delimiter)
+        return raw to (rows ?: return null)
+    }
+
+    fun paste(editor: Editor, text: String): Boolean {
+        if (editor.isViewer || editor.caretModel.caretCount > 1 || !editor.document.isWritable) return false
+        if (!text.contains('\n') && !text.contains('\r')) return false
+        val iterator = editor.highlighter.createIterator(editor.caretModel.offset)
+        if (!iterator.atEnd() && iterator.tokenType in setOf(
+                QuarkdownTokenTypes.FENCED_CODE_CONTENT, QuarkdownTokenTypes.FENCED_CODE_LANGUAGE,
+                QuarkdownTokenTypes.CODE_CONTENT, QuarkdownTokenTypes.FUNCTION_PARAMS, QuarkdownTokenTypes.FRONT_MATTER_CONTENT
+            )
+        ) return false
+        val rows = DelimitedTable.detect(text) ?: return false
+        show(EditorInsertion(editor), text, rows)
+        return true
+    }
+
+    private fun show(target: EditorInsertion, raw: String, rows: List<List<String>>) {
+        val project = target.editor.project ?: return
+        val choice = SpreadsheetDialog(project, rows)
+        if (!choice.showAndGet()) return
+        val table = DelimitedTable.toTable(rows, choice.hasHeader, choice.alignNumbers)
+        val text = when (choice.output) {
+            SheetOutput.TEXT -> raw.replace("\r\n", "\n").replace('\r', '\n')
+            SheetOutput.MARKDOWN -> QuarkdownTableParser.build(table).joinToString("\n")
+            SheetOutput.BY_ROWS -> QuarkdownTableByRows.build(
+                table.copy(rows = table.rows.ifEmpty { listOf(List(table.columnCount) { "" }) })
+            ).joinToString("\n")
+            SheetOutput.GRID -> {
+                val dialog = TableEditorDialog(project, liveFormatting = false)
+                dialog.loadMarkdownTable(table, null, "")
+                if (!dialog.showAndGet()) return
+                dialog.buildReplacementLines().joinToString("\n")
+            }
+        }
+        target.replace(message("qd.sheet.insert"), text, block = choice.output != SheetOutput.TEXT)
+    }
+}
+
+internal enum class SheetOutput { MARKDOWN, BY_ROWS, GRID, TEXT }
+
+internal class SpreadsheetDialog(
+    project: Project, private val rows: List<List<String>>
+) : DialogWrapper(project) {
+    private val columns = rows.maxOf { it.size }
+    private val formats = ComboBox(arrayOf(
+        message("quarkdown.dialog.table.format.markdown"), message("quarkdown.dialog.table.format.tablebyrows"),
+        message("qd.sheet.open.grid"), message("qd.sheet.plain")
+    ))
+    private val header = JBCheckBox(message("qd.sheet.header"), rows.size > 1)
+    private val numbers = JBCheckBox(message("qd.sheet.numbers"), true)
+    private val sample = JBTable(object : AbstractTableModel() {
+        override fun getRowCount() = minOf(rows.size, 50)
+        override fun getColumnCount() = columns
+        override fun getValueAt(rowIndex: Int, columnIndex: Int) = rows[rowIndex].getOrNull(columnIndex).orEmpty()
+    })
+
+    val output get() = SheetOutput.entries[formats.selectedIndex]
+    val hasHeader get() = header.isSelected
+    val alignNumbers get() = numbers.isEnabled && numbers.isSelected
+
+    init {
+        title = message("qd.sheet.import")
+        setOKButtonText(message("qd.sheet.insert"))
+        formats.addActionListener {
+            header.isEnabled = output != SheetOutput.TEXT
+            numbers.isEnabled = output == SheetOutput.MARKDOWN || output == SheetOutput.GRID
+        }
+        init()
+    }
+
+    override fun getPreferredFocusedComponent() = formats
+
+    override fun createCenterPanel(): JComponent {
+        sample.autoResizeMode = JTable.AUTO_RESIZE_OFF
+        sample.setShowGrid(true)
+        sample.rowHeight = JBUI.scale(25)
+        for (c in 0 until columns) {
+            val metrics = sample.getFontMetrics(sample.font)
+            sample.columnModel.getColumn(c).preferredWidth = (0 until sample.rowCount)
+                .maxOf { metrics.stringWidth(sample.getValueAt(it, c).toString().take(60)) + JBUI.scale(22) }
+                .coerceIn(JBUI.scale(94), JBUI.scale(260))
+        }
+        sample.preferredScrollableViewportSize = JBUI.size(510, (sample.rowCount * 25).coerceIn(90, 240))
+        return JPanel(MigLayout("insets 0, fillx, wrap 1", "[grow,fill]")).apply {
+            add(JBLabel(message("qd.sheet.size", rows.size, columns)))
+            add(JBScrollPane(sample), "grow, push")
+            if (rows.size > sample.rowCount) add(JBLabel(message("qd.sheet.sample", sample.rowCount)))
+            add(formats, "gaptop 8")
+            add(header)
+            add(numbers)
+        }
+    }
+}

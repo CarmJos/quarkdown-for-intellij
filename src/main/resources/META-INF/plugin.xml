@@ -254,6 +254,8 @@
                 implementation="cc.carm.plugin.intellij.quarkdown.lang.reference.QuarkdownReferencesSearcher"/>
 
         <!-- Drag-and-drop image files into Quarkdown editor -->
+        <editorActionHandler action="EditorPaste"
+                             implementationClass="cc.carm.plugin.intellij.quarkdown.action.image.ImagePasteHandler"/>
         <fileDropHandler
                 implementation="cc.carm.plugin.intellij.quarkdown.action.image.ImageDropHandler"
                 order="first"/>
@@ -508,6 +510,8 @@
                     class="cc.carm.plugin.intellij.quarkdown.action.image.ImageInsertAction">
                 <keyboard-shortcut first-keystroke="control shift I" keymap="$default"/>
             </action>
+            <action id="Quarkdown.ImportSpreadsheet"
+                    class="cc.carm.plugin.intellij.quarkdown.action.table.ImportSpreadsheetAction"/>
             <action id="Quarkdown.InsertTable"
                     class="cc.carm.plugin.intellij.quarkdown.action.table.InsertTableAction">
                 <keyboard-shortcut first-keystroke="control shift T" keymap="$default"/>

@@ -2,6 +2,7 @@ package cc.carm.plugin.intellij.quarkdown.action.table
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownBundle
 import cc.carm.plugin.intellij.quarkdown.QuarkdownIcons
+import cc.carm.plugin.intellij.quarkdown.lang.table.DelimitedTable
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableByRows
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableModificationUtils
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableParser
@@ -14,6 +15,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Document
+import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.psi.PsiDocumentManager
@@ -32,6 +34,8 @@ import java.awt.Font
 import java.awt.FontMetrics
 import java.awt.Graphics
 import java.awt.Point
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
 import java.awt.event.ActionEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
@@ -47,6 +51,7 @@ import javax.swing.JPanel
 import javax.swing.JPopupMenu
 import javax.swing.JTable
 import javax.swing.JTextArea
+import javax.swing.KeyStroke
 import javax.swing.ScrollPaneConstants
 import javax.swing.SwingConstants
 import javax.swing.event.DocumentEvent
@@ -69,7 +74,10 @@ import javax.swing.table.TableModel
  * `.tablebyrows` the fields stay editable (switching back restores them) but are not
  * written, and a warning is shown while they are non-empty.
  */
-class TableEditorDialog(private val project: Project?) : DialogWrapper(project) {
+class TableEditorDialog(
+    private val project: Project?,
+    private val liveFormatting: Boolean = true,
+) : DialogWrapper(project) {
 
     /** The source syntax the edited table is written back as. */
     enum class OutputFormat { MARKDOWN, TABLE_BY_ROWS }
@@ -228,6 +236,13 @@ class TableEditorDialog(private val project: Project?) : DialogWrapper(project) 
             add(gridAction("quarkdown.dialog.table.delete.column", QuarkdownIcons.TABLE_REMOVE) {
                 removeColumnAt(grid.selectedColumn)
             })
+            addSeparator()
+            add(gridAction("qd.sheet.paste", AllIcons.Actions.MenuPaste) { pasteFromClipboard() })
+            add(gridAction("qd.sheet.copy", AllIcons.Actions.Copy) { copyAsTsv(false) })
+            add(gridAction("qd.sheet.transpose", AllIcons.Actions.SwapPanels) { transpose() })
+            add(gridAction("qd.sheet.asc", AllIcons.ObjectBrowser.Sorted) {
+                sortColumn(grid.selectedColumn.coerceAtLeast(0), false)
+            })
         }
         val toolbar = ActionManager.getInstance().createActionToolbar("QuarkdownTableEditorGrid", group, true)
         toolbar.targetComponent = grid
@@ -237,7 +252,9 @@ class TableEditorDialog(private val project: Project?) : DialogWrapper(project) 
     /** Builds a small toolbar action that invokes [action] with the given label and icon. */
     private fun gridAction(messageKey: String, icon: Icon, action: () -> Unit): AnAction =
         object : AnAction({ QuarkdownBundle.message(messageKey) }, { QuarkdownBundle.message(messageKey) }, icon) {
-            override fun actionPerformed(e: AnActionEvent) = action()
+            override fun actionPerformed(e: AnActionEvent) {
+                if (grid.cellEditor?.stopCellEditing() != false) action()
+            }
             override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
         }
 
@@ -246,6 +263,7 @@ class TableEditorDialog(private val project: Project?) : DialogWrapper(project) 
      * keeping the behaviour of the previous table dialog.
      */
     override fun createLeftSideActions(): Array<Action> {
+        if (!liveFormatting) return emptyArray()
         return arrayOf(
             object : AbstractAction(QuarkdownBundle.message("quarkdown.dialog.table.format")) {
                 init {
@@ -475,6 +493,18 @@ class TableEditorDialog(private val project: Project?) : DialogWrapper(project) 
     private fun installGridUi() {
         // Hide the A/B/C column-letter header: row 0 is the table's real header.
         grid.tableHeader = null
+        grid.cellSelectionEnabled = true
+        grid.putClientProperty("terminateEditOnFocusLost", true)
+        fun shortcut(key: String, run: () -> Unit) {
+            val id = "Quarkdown.Grid." + key
+            val modifiers = if (com.intellij.openapi.util.SystemInfo.isMac) "meta " else "ctrl "
+            grid.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(modifiers + key), id)
+            grid.actionMap.put(id, object : AbstractAction() {
+                override fun actionPerformed(e: ActionEvent) = run()
+            })
+        }
+        shortcut("V") { pasteFromClipboard() }
+        shortcut("C") { copyAsTsv(true) }
         grid.setShowGrid(true)
         grid.gridColor = JBColor(0xDDDDDD, 0x484A4D)
         grid.autoResizeMode = JTable.AUTO_RESIZE_OFF
@@ -688,6 +718,13 @@ class TableEditorDialog(private val project: Project?) : DialogWrapper(project) 
             setColumnAlignment(column, QuarkdownTableParser.Alignment.NONE)
         })
         popup.add(alignMenu)
+        popup.addSeparator()
+        popup.add(menuItem("qd.sheet.asc", null) { sortColumn(column, false) })
+        popup.add(menuItem("qd.sheet.desc", null) { sortColumn(column, true) })
+        popup.add(menuItem("qd.sheet.transpose", AllIcons.Actions.SwapPanels) { transpose() })
+        popup.addSeparator()
+        popup.add(menuItem("qd.sheet.paste", AllIcons.Actions.MenuPaste) { pasteFromClipboard() })
+        popup.add(menuItem("qd.sheet.copy", AllIcons.Actions.Copy) { copyAsTsv(false) })
         return popup
     }
 
@@ -767,6 +804,68 @@ class TableEditorDialog(private val project: Project?) : DialogWrapper(project) 
     // ------------------------------------------------------------------
     // Grid operations
     // ------------------------------------------------------------------
+
+    override fun doOKAction() {
+        if (grid.cellEditor?.stopCellEditing() != false) super.doOKAction()
+    }
+
+    private fun copyAsTsv(selectionOnly: Boolean) {
+        val data = if (selectionOnly && grid.selectedRowCount > 0 && grid.selectedColumnCount > 0) {
+            grid.selectedRows.map { row -> grid.selectedColumns.map { col -> gridRows[row][col] } }
+        } else gridRows
+        CopyPasteManager.getInstance().setContents(StringSelection(DelimitedTable.toTsv(data)))
+    }
+
+    private fun pasteFromClipboard() {
+        val raw = CopyPasteManager.getInstance().getContents<String>(DataFlavor.stringFlavor) ?: return
+        val data = DelimitedTable.detect(raw, explicit = true) ?: DelimitedTable.parse(raw, '\t')
+        if (data == null || !pasteCells(grid.selectedRow.coerceAtLeast(0), grid.selectedColumn.coerceAtLeast(0), data)) {
+            setErrorText(QuarkdownBundle.message("qd.sheet.invalid"))
+        }
+    }
+
+    internal fun pasteCells(row: Int, column: Int, cells: List<List<String>>): Boolean {
+        if (cells.isEmpty() || row < 0 || column < 0) return false
+        val height = maxOf(row + cells.size, gridRows.size)
+        val width = maxOf(column + cells.maxOf { it.size }, gridColumnCount)
+        if (!DelimitedTable.fits(height, width)) return false
+        setErrorText(null)
+        gridColumnCount = width
+        for (existing in gridRows) while (existing.size < width) existing.add("")
+        while (gridRows.size < height) gridRows.add(newEmptyRow())
+        cells.forEachIndexed { y, values ->
+            values.forEachIndexed { x, value -> gridRows[row + y][column + x] = value }
+        }
+        gridModel.fireTableStructureChanged()
+        autoSizeGrid()
+        grid.changeSelection(row, column, false, false)
+        return true
+    }
+
+    internal fun sortColumn(column: Int, descending: Boolean) {
+        if (column !in 0 until gridColumnCount) return
+        val result = DelimitedTable.sort(gridRows, column, descending)
+        gridRows.clear()
+        gridRows.addAll(result.map { it.toMutableList() })
+        gridModel.fireTableDataChanged()
+        autoSizeGrid()
+        if (gridRows.isNotEmpty()) grid.changeSelection(0, column, false, false)
+    }
+
+    internal fun transpose() {
+        if (!DelimitedTable.fits(gridColumnCount, gridRows.size)) {
+            setErrorText(QuarkdownBundle.message("qd.sheet.transpose.limit", DelimitedTable.MAX_COLUMNS))
+            return
+        }
+        setErrorText(null)
+        val result = DelimitedTable.transpose(gridRows)
+        gridColumnCount = gridRows.size
+        gridRows.clear()
+        gridRows.addAll(result.map { it.toMutableList() })
+        alignments.clear()
+        gridModel.fireTableStructureChanged()
+        autoSizeGrid()
+    }
 
     private fun newEmptyRow(): MutableList<String> = MutableList(gridColumnCount) { "" }
 
