@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit
  * - `--server-port` and `-o` are internal to the plugin and are never shown in the
  *   settings page description of the base command.
  *
- * **Build / PDF (one-shot)** — used together with the IDE *Run* tool window. The base
+ * **Build / PDF or HTML (one-shot)** — used together with the IDE *Run* tool window. The base
  * command is `quarkdown compile <source> --pdf`; every other option (`--timeout`,
  * `--allow`, `--out-name`, `-o`, ...) is supplied by the user's CLI arguments setting.
  */
@@ -93,7 +93,7 @@ object QuarkdownCli {
     }
 
     /**
-     * Builds the argument list for a one-shot **build** (PDF export) that is executed
+     * Builds the argument list for a one-shot **build** (PDF by default) that is executed
      * through the IDE *Run* tool window. The base command is minimal —
      * `quarkdown compile <source> --pdf -o <outputDir>` — and every other option
      * (`--timeout`, `--allow`, `--out-name`, ...) is supplied by the user's build CLI
@@ -107,18 +107,26 @@ object QuarkdownCli {
         source: File,
         outputDir: File?,
         extraArgs: String?,
+        pdf: Boolean = true,
+        forceOutput: Boolean = false,
     ): List<String> {
-        val args = mutableListOf(
-            executable.absolutePath,
-            "compile",
-            source.absolutePath,
-            "--pdf",
-        )
-        if (outputDir != null && !hasOutputOption(extraArgs)) {
+        val args = mutableListOf(executable.absolutePath, "compile", source.absolutePath)
+        if (pdf) args.add("--pdf")
+        if (outputDir != null && (forceOutput || !hasOutputOption(extraArgs))) {
             args.add("-o")
             args.add(outputDir.absolutePath)
         }
-        args.addAll(tokenizeArguments(extraArgs))
+        val tokens = tokenizeArguments(extraArgs)
+        var i = 0
+        while (i < tokens.size) {
+            val token = tokens[i++]
+            when {
+                token == "--pdf" -> continue
+                forceOutput && (token == "--out" || token == "-o") -> i++
+                forceOutput && token.startsWith("--out=") -> continue
+                else -> args.add(token)
+            }
+        }
         return args
     }
 

@@ -12,7 +12,7 @@ import com.intellij.openapi.project.Project
  * Run configuration type for "Quarkdown Build".
  *
  * The plugin registers this type so the *Run* tool window can display and re-run a
- * Quarkdown compilation (PDF export) as a standard run configuration.
+ * Quarkdown compilation (PDF or HTML) as a standard run configuration.
  */
 class QuarkdownBuildConfigurationType : ConfigurationTypeBase(
     ID,
@@ -34,6 +34,8 @@ class QuarkdownBuildConfigurationType : ConfigurationTypeBase(
                 QuarkdownBundle.message("quarkdown.preview.build.configuration.name")
 
             override fun getId(): String = "Quarkdown.Build"
+
+            override fun getOptionsClass() = QuarkdownBuildRunConfiguration.BuildOptions::class.java
         })
     }
 
