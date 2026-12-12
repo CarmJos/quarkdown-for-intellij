@@ -45,6 +45,17 @@ class BuildProfileTest : QuarkdownEditorTestCase() {
         assertTrue("--out=legacy" in legacy)
     }
 
+    fun testPdfRequiresAnHtmlWrapperInBothArgumentModes() {
+        val settings = QuarkdownSettings.getInstance(project).state
+        settings.compileCliArgs = "--strict --nowrap"
+        val pdf = BuildProfile("guide.qd")
+        assertNotNull(pdf.argumentError(project))
+        assertNull(pdf.copy(pdf = false).argumentError(project))
+        val own = pdf.copy(inheritArguments = false, arguments = "--out-name \"My --nowrap example\"")
+        assertNull(own.argumentError(project))
+        assertNotNull(own.copy(arguments = "--nowrap").argumentError(project))
+    }
+
     fun testMissingMainCannotRunAndPathsRemainPortable() {
         assertNotNull(BuildProfile().validation(project))
         assertNotNull(BuildProfile("not-an-input.qd").validation(project))

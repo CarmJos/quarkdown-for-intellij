@@ -17,16 +17,23 @@ internal data class BuildProfile(
 ) {
     fun sourceFile(project: Project) = resolve(project.basePath, source)
 
+    private fun arguments(project: Project) = if (inheritArguments) {
+        QuarkdownSettings.getInstance(project).state.compileCliArgs
+    } else arguments
+
+    fun argumentError(project: Project): String? = if (pdf && "--nowrap" in QuarkdownCli.tokenizeArguments(arguments(project))) {
+        message("qd.build.nowrap")
+    } else null
+
     fun validation(project: Project): String? = when {
         source.isBlank() -> message("qd.build.selectSource")
         !sourceFile(project).isFile -> message("qd.build.noSource", source)
         output.isNotBlank() && resolve(project.basePath, output).isFile -> message("qd.build.noDir", output)
-        else -> null
+        else -> argumentError(project)
     }
 
     fun command(project: Project, executable: File): List<String> {
-        val settings = QuarkdownSettings.getInstance(project).state
-        val args = if (inheritArguments) settings.compileCliArgs else arguments
+        val args = arguments(project)
         val directory = if (output.isBlank()) defaultOutput(project) else resolve(project.basePath, output)
         return QuarkdownCli.buildRunArgs(executable, sourceFile(project), directory, args,
             pdf = pdf, forceOutput = output.isNotBlank())

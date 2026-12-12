@@ -5,6 +5,7 @@ import cc.carm.plugin.intellij.quarkdown.action.AuthoringAction
 import cc.carm.plugin.intellij.quarkdown.book.BookService
 import cc.carm.plugin.intellij.quarkdown.settings.QuarkdownSettings
 import com.intellij.execution.RunManager
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
@@ -15,12 +16,14 @@ import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.ValidationInfo
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBTextField
 import net.miginfocom.swing.MigLayout
 import javax.swing.JButton
 import javax.swing.JPanel
+import javax.swing.event.DocumentEvent
 
 internal class NewBuildProfileAction : AuthoringAction(message("qd.build.new")) {
     override fun perform(project: Project, editor: Editor, file: VirtualFile) {
@@ -85,6 +88,7 @@ private class BuildFields(private val project: Project) : JPanel(MigLayout("inse
     private val inherit = JBCheckBox(message("qd.build.inherit"))
     private val args = JBTextField()
     private var customArguments = ""
+    private val hint = JBLabel(message("qd.build.hint"))
     private val current = JButton(message("qd.build.current"))
 
     var value: BuildProfile
@@ -123,7 +127,17 @@ private class BuildFields(private val project: Project) : JPanel(MigLayout("inse
         add(format, "span 3, width 110:160:200, wrap")
         add(inherit, "span 3, gaptop 10")
         add(args, "span 3, growx, width 120:340")
-        add(JBLabel(message("qd.build.hint")), "span 3")
+        add(hint, "span 3")
+        format.addActionListener { updateHint() }
+        args.document.addDocumentListener(object : DocumentAdapter() {
+            override fun textChanged(e: DocumentEvent) = updateHint()
+        })
+    }
+
+    private fun updateHint() {
+        val issue = value.argumentError(project)
+        hint.icon = if (issue == null) null else AllIcons.General.Warning
+        hint.text = issue ?: message("qd.build.hint")
     }
 
     private fun sync() {
@@ -132,6 +146,7 @@ private class BuildFields(private val project: Project) : JPanel(MigLayout("inse
             else customArguments
         args.emptyText.text = if (inherit.isSelected) message("qd.build.defaultArgs") else "--strict --out-name \"My Book\""
         args.accessibleContext.accessibleName = message("qd.build.args")
+        updateHint()
     }
 
     private fun browse(field: JBTextField, directory: Boolean) = JButton(message("qd.build.browse")).apply {
