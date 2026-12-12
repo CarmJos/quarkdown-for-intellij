@@ -1,5 +1,7 @@
 package cc.carm.plugin.intellij.quarkdown.lang.reference
 
+import cc.carm.plugin.intellij.quarkdown.book.BookPaths
+import cc.carm.plugin.intellij.quarkdown.book.BookService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtilCore
@@ -32,7 +34,15 @@ object QuarkdownPathUtil {
         path: String
     ): VirtualFile? {
         val trimmed = path.trim().removeSurrounding("\"")
-        if (trimmed.isEmpty()) return null
+        if (trimmed.isEmpty() || BookPaths.external(trimmed)) return null
+        if (trimmed.startsWith("@/")) {
+            val main = BookService.get(project).current.selection(sourceFile.path).main
+            val path = BookPaths.resolve(main, "public/" + trimmed.drop(2)) ?: return null
+            return sourceFile.fileSystem.findFileByPath(path)
+        }
+        if ('%' in trimmed) {
+            BookPaths.resolve(sourceFile.path, trimmed)?.let { sourceFile.fileSystem.findFileByPath(it) }?.let { return it }
+        }
 
         // 1) Try VFS-relative resolution (non-deprecated API)
         val sourceDir = sourceFile.parent

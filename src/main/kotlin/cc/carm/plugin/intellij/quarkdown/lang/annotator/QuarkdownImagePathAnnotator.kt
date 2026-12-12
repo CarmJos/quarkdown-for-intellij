@@ -1,6 +1,10 @@
 package cc.carm.plugin.intellij.quarkdown.lang.annotator
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownBundle
+import cc.carm.plugin.intellij.quarkdown.book.BookService
+import cc.carm.plugin.intellij.quarkdown.book.DocumentLinks
+import cc.carm.plugin.intellij.quarkdown.book.LinkKind
+import cc.carm.plugin.intellij.quarkdown.lang.QuarkdownSource
 import cc.carm.plugin.intellij.quarkdown.lang.reference.QuarkdownPathUtil
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.lang.annotation.Annotator
@@ -28,17 +32,17 @@ class QuarkdownImagePathAnnotator : Annotator {
         val project = element.project
         val virtualFile = element.virtualFile ?: return
 
-        for (match in QuarkdownPathUtil.IMG_PATH_PATTERN.findAll(text)) {
-            val path = match.groupValues[1].trim().removeSurrounding("\"")
-            if (path.isEmpty()) continue
-            if (QuarkdownPathUtil.isNonFileReference(path)) continue
+        val snapshot = BookService.get(project).current
+        val page = snapshot.graph.pages[virtualFile.path]?.takeIf { it.text == text }
+        val links = page?.links ?: DocumentLinks.parse(QuarkdownSource(text))
+        for (link in links) {
+            if (link.kind != LinkKind.IMAGE || link.isPublic && page == null) continue
+            val path = link.path
+            val pathStart = link.start
+            val pathEnd = link.end
 
-            val pathStart = match.groups[1]!!.range.first
-            val pathEnd = match.groups[1]!!.range.last + 1
-
-            // Try to resolve the path
             val resolved = QuarkdownPathUtil.resolveToVirtualFile(project, virtualFile, path)
-            if (resolved == null || !resolved.exists()) {
+            if (resolved == null || !resolved.exists() || resolved.isDirectory) {
                 holder.newAnnotation(
                     HighlightSeverity.WARNING,
                     QuarkdownBundle.message("quarkdown.annotator.image.not.found", path)
