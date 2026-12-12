@@ -24,6 +24,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBTextField
 import com.intellij.ui.jcef.JBCefBrowser
@@ -71,6 +72,13 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
     // (since 2026.2 they live in the optional "Web Browser (JCEF)" module), and touching them
     // directly here would throw NoClassDefFoundError while this class is being linked.
     private val browser: JBCefBrowser? = JcefSupport.createBrowser()
+
+    private val sync = browser?.let { PreviewSync(project, it, service) }
+    private val syncToggle = JBCheckBox(QuarkdownBundle.message("qd.preview.sync")).apply {
+        isSelected = sync?.enabled == true
+        toolTipText = QuarkdownBundle.message("qd.preview.sync.hint")
+        addActionListener { sync?.enabled = isSelected }
+    }
 
     private val progressBar = JProgressBar().apply {
         isIndeterminate = true
@@ -165,7 +173,11 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
                     transitionType: CefRequest.TransitionType
                 ) = Unit
 
-                override fun onLoadEnd(browser: CefBrowser, frame: CefFrame, httpStatusCode: Int) = Unit
+                override fun onLoadEnd(browser: CefBrowser, frame: CefFrame, httpStatusCode: Int) {
+                    if (frame.isMain && httpStatusCode in 200..299) {
+                        ApplicationManager.getApplication().invokeLater { sync?.reload() }
+                    }
+                }
 
                 override fun onLoadError(
                     browser: CefBrowser,
@@ -199,6 +211,7 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
 
         service.addListener(listener)
         browser?.let { Disposer.register(this, it) }
+        sync?.let { Disposer.register(this, it) }
         Disposer.register(this) { service.removeListener(listener) }
 
         updateForState(service.state)
@@ -216,7 +229,7 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
     private fun createToolbarRow(): JComponent {
         val panel = JPanel(BorderLayout())
         panel.add(createToolbar(), BorderLayout.WEST)
-        panel.add(createFileSelector(), BorderLayout.EAST)
+        panel.add(createFileSelector(), BorderLayout.CENTER)
         return panel
     }
 
@@ -354,7 +367,10 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
     private fun createBottomBar(): JComponent {
         val bar = JPanel(BorderLayout())
         bar.border = JBUI.Borders.empty(2, 0)
-        bar.add(createLogButton(), BorderLayout.WEST)
+        bar.add(JPanel(FlowLayout(FlowLayout.LEFT, 2, 0)).apply {
+            add(createLogButton())
+            add(syncToggle)
+        }, BorderLayout.WEST)
         bar.add(statusLabel, BorderLayout.CENTER)
         bar.add(createZoomControls(), BorderLayout.EAST)
         return bar
@@ -362,6 +378,7 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
 
     private fun createLogButton(): JButton = JButton(QuarkdownIcons.PREVIEW_LOG).apply {
         toolTipText = QuarkdownBundle.message("quarkdown.preview.view.log")
+        preferredSize = JBUI.size(30, 28)
         isContentAreaFilled = false
         isFocusPainted = false
         border = JBUI.Borders.empty(2, 2, 2, 6)
@@ -388,6 +405,7 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
     private fun createZoomButton(icon: Icon, tooltip: String, action: () -> Unit): JButton =
         JButton(icon).apply {
             this.toolTipText = tooltip
+            preferredSize = JBUI.size(30, 28)
             isContentAreaFilled = false
             isFocusPainted = false
             border = JBUI.Borders.empty(2, 1)
@@ -499,7 +517,12 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
             QuarkdownPreviewService.State.ERROR ->
                 service.lastError ?: QuarkdownBundle.message("quarkdown.preview.status.error.generic")
         }
-        statusLabel.text = text
+        statusLabel.text = if (state == QuarkdownPreviewService.State.RUNNING) {
+            QuarkdownBundle.message("qd.preview.running", service.port.toString())
+        } else text
+        statusLabel.toolTipText = text
+        syncToggle.isVisible = sync != null && !service.builtinPreviewDisabled
+        if (state != QuarkdownPreviewService.State.RUNNING || service.builtinPreviewDisabled) sync?.reload()
 
         updateBuiltinPreviewMode()
 
