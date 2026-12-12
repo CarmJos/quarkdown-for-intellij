@@ -10,14 +10,14 @@ import com.redhat.devtools.lsp4ij.client.LanguageClientImpl
  * Forwards the server lifecycle status changes to [QuarkdownLspServerManager] so it can
  * track successful initialization and surface recovery notifications. Unexpected process
  * terminations are reported through the connection provider's unexpected-stop handler
- * (see [QuarkdownLanguageServerConnectionProvider]); this client only needs the `started`
- * transition to mark the server as healthy.
+ * (see [QuarkdownLanguageServerConnectionProvider]). All status changes update the
+ * environment report without starting a server from the report itself.
  */
 class QuarkdownLanguageClient(project: Project) : LanguageClientImpl(project) {
 
     override fun handleServerStatusChanged(serverStatus: ServerStatus) {
-        if (serverStatus == ServerStatus.started) {
-            QuarkdownLspServerManager.getInstance(project).onServerInitialized()
+        if (!project.isDisposed) {
+            QuarkdownLspServerManager.getInstance(project).statusChanged(serverStatus == ServerStatus.started)
         }
     }
 }

@@ -34,6 +34,13 @@ import java.util.concurrent.ConcurrentHashMap
 class QuarkdownLspServerManager(private val project: Project) : Disposable {
 
     private val retryAttempts = ConcurrentHashMap<String, Int>()
+    @Volatile internal var isRunning = false
+        private set
+
+    internal fun statusChanged(running: Boolean) {
+        isRunning = running
+        if (running) onServerInitialized()
+    }
 
     /**
      * Called by [QuarkdownLanguageClient] once the Quarkdown language server has been
@@ -53,6 +60,7 @@ class QuarkdownLspServerManager(private val project: Project) : Disposable {
      */
     fun onServerStopped(shutdownNormally: Boolean) {
         if (project.isDisposed) return
+        isRunning = false
         if (!shutdownNormally) handleUnexpectedStop()
     }
 
