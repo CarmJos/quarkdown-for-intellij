@@ -304,16 +304,15 @@ object QuarkdownCallParser {
         if (afterArgs >= text.length) return false
         var scan = afterArgs
         while (scan < text.length && (text[scan] == ' ' || text[scan] == '\t')) scan++
-        if (scan >= text.length || text[scan] != '\n') return false
-        var lineStart = scan + 1
-        if (lineStart < text.length && text[lineStart] == '\r') lineStart++
+        if (text.getOrNull(scan) == '\r') scan++
+        if (text.getOrNull(scan) != '\n') return false
         var indent = 0
-        var j = lineStart
+        var j = scan + 1
         while (j < text.length && (text[j] == ' ' || text[j] == '\t')) {
-            indent++
+            indent += if (text[j] == '\t') 2 else 1
             j++
         }
-        return j < text.length && text[j] != '\n' && indent >= 2
+        return j < text.length && text[j] !in "\r\n" && indent >= 2
     }
 
     /** Determines the chain root: the previous call whose end is immediately followed by `::`. */
