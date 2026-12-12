@@ -27,14 +27,14 @@ internal class QuarkdownHorizontalBarPresentation(
         val header = block.lines.first()
         val positions = mutableListOf<Int>()
         var x = 0
-        for (ch in header) {
+        for ((index, ch) in header.withIndex()) {
             val width = metrics.charWidth(ch)
-            if (ch == '|') positions += x + width / 2
+            if (QuarkdownTableParser.isDelimiter(header, index)) positions += x + width / 2
             x += width
         }
         // The outer pipes are optional in Markdown tables.
         if (!header.trimStart().startsWith('|')) positions.add(0, 0)
-        if (!header.trimEnd().endsWith('|')) positions.add(x)
+        if (!QuarkdownTableParser.isDelimiter(header, header.trimEnd().lastIndex)) positions.add(x)
         barsModel = positions.zipWithNext { left, right ->
             Rectangle(left - barHeight / 2, 0, right - left + barHeight, barHeight)
         }

@@ -67,7 +67,24 @@ object QuarkdownTableParser {
      */
     fun isSeparatorRow(line: CharSequence): Boolean = separatorRegex.matches(line.trim())
 
-    private val cellSplitRegex = Regex("""\s*\|\s*""")
+    /** Count preceding backslashes so escaped pipes do not create phantom columns. */
+    internal fun isDelimiter(line: String, index: Int): Boolean {
+        if (line.getOrNull(index) != '|') return false
+        var previous = index - 1
+        while (previous >= 0 && line[previous] == '\\') previous--
+        return (index - previous) % 2 == 1
+    }
+
+    private fun sourceCell(cell: String): String {
+        val value = DelimitedTable.sourceCell(cell)
+        if ('|' !in value) return value
+        return buildString {
+            for ((index, c) in value.withIndex()) {
+                if (isDelimiter(value, index)) append('\\')
+                append(c)
+            }
+        }
+    }
 
     /**
      * Parses the given table lines (typically the consecutive `|`-containing lines of
@@ -111,9 +128,15 @@ object QuarkdownTableParser {
     /** Splits a table row into cells, removing the outer pipes. */
     private fun splitCells(line: String): List<String> {
         val trimmed = line.trim()
-        val content = if (trimmed.startsWith("|")) trimmed.drop(1) else trimmed
-        val withoutTrailing = if (content.endsWith("|")) content.dropLast(1) else content
-        return withoutTrailing.split(cellSplitRegex).map { it.trim() }
+        var start = if (trimmed.startsWith('|')) 1 else 0
+        return buildList {
+            for (i in start until trimmed.length) {
+                if (!isDelimiter(trimmed, i)) continue
+                add(trimmed.substring(start, i).trim())
+                start = i + 1
+            }
+            if (start < trimmed.length) add(trimmed.substring(start).trim())
+        }
     }
 
     /**
@@ -125,22 +148,26 @@ object QuarkdownTableParser {
      * column width exactly (e.g. a centered column of width 8 renders as `:------:`).
      */
     fun build(table: Table): List<String> {
+        val headers = table.headers.map(::sourceCell)
+        val rows = table.rows.map { it.map(::sourceCell) }
         val columns = table.columnCount
         val alignments = table.alignments.padTo(columns, Alignment.NONE)
         val colWidths = IntArray(columns) { 0 }
         for (c in 0 until columns) {
-            var width = table.headers[c].length
-            for (row in table.rows) {
+            var width = headers[c].length
+            for (row in rows) {
                 if (c < row.size) width = maxOf(width, row[c].length)
             }
             // The separator marker must always fit into the column.
-            colWidths[c] = maxOf(width, alignments[c].separator.length)
+            // One very long field in a large CSV must not pad every row to megabytes.
+            val limit = (4_000_000L / (rows.size + 2) / maxOf(columns, 1)).toInt()
+            colWidths[c] = maxOf(minOf(width, limit), alignments[c].separator.length)
         }
 
         val lines = mutableListOf<String>()
 
         // Header row.
-        val headerRow = table.headers.mapIndexed { c, h -> padCell(h, colWidths[c]) }.joinToString(" | ", "| ", " |")
+        val headerRow = headers.mapIndexed { c, h -> padCell(h, colWidths[c]) }.joinToString(" | ", "| ", " |")
         lines += headerRow
 
         // Separator row with alignment markers, matching the column widths exactly.
@@ -149,7 +176,7 @@ object QuarkdownTableParser {
         lines += sepRow
 
         // Data rows.
-        for (row in table.rows) {
+        for (row in rows) {
             val cells = (0 until columns).map { c ->
                 val value = if (c < row.size) row[c] else ""
                 padCell(value, colWidths[c])

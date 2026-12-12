@@ -385,7 +385,7 @@ object QuarkdownTableModificationUtils {
         if (line[i] == '|') i++
         var colStart = lineStart + i
         while (i < line.length) {
-            val pipe = line.indexOf('|', i)
+            val pipe = (i until line.length).firstOrNull { QuarkdownTableParser.isDelimiter(line, it) } ?: -1
             if (pipe < 0) {
                 ranges += colStart to lineStart + line.length
                 break
