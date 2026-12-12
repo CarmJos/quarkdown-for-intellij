@@ -1,37 +1,38 @@
 package cc.carm.plugin.intellij.quarkdown.lang.reference
 
-import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
 import cc.carm.plugin.intellij.quarkdown.book.BibEntry
 import cc.carm.plugin.intellij.quarkdown.book.BookService
 import cc.carm.plugin.intellij.quarkdown.ui.book.escapeMarkup
-import com.intellij.model.Pointer
-import com.intellij.platform.backend.documentation.DocumentationResult
-import com.intellij.platform.backend.documentation.DocumentationTarget
-import com.intellij.platform.backend.documentation.DocumentationTargetProvider
-import com.intellij.platform.backend.presentation.TargetPresentation
+import com.intellij.lang.annotation.AnnotationHolder
+import com.intellij.lang.annotation.Annotator
+import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.util.TextRange
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 
-internal class CitationDocumentationProvider : DocumentationTargetProvider {
-    override fun documentationTargets(file: PsiFile, offset: Int): List<DocumentationTarget> {
-        if (file.fileType !is QuarkdownFileType) return emptyList()
-        val path = file.virtualFile?.path ?: return emptyList()
-        val cite = QuarkdownReferenceAnchors.of(file).firstOrNull {
-            it.referenceType == "cite" && offset in it.start..it.end
-        } ?: return emptyList()
-        return BookService.get(file.project).current.entries(path)
-            .filter { it.key == cite.referenceText }.map { CitationDocumentation(it) }
+/** Keep the IDE's normal documentation provider intact. Only the key under the mouse gets this tooltip. */
+internal class CitationAnnotator : Annotator {
+    override fun annotate(element: PsiElement, holder: AnnotationHolder) {
+        if (element !is PsiFile) return
+        val path = element.virtualFile?.path ?: return
+        val snapshot = BookService.get(element.project).current
+        if (snapshot.bibliographies.isEmpty()) return
+        val entries = snapshot.entries(path).groupBy { it.key }
+        if (entries.isEmpty()) return
+        for (anchor in QuarkdownReferenceAnchors.of(element)) {
+            if (anchor.referenceType != "cite") continue
+            val matches = entries[anchor.referenceText] ?: continue
+            val html = matches.take(4).joinToString("<hr>", "<html>", "</html>") { CitationDocumentation(it).html() }
+            holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
+                .range(TextRange(anchor.start, anchor.end)).tooltip(html).create()
+        }
     }
 }
 
-internal data class CitationDocumentation(private val entry: BibEntry) : DocumentationTarget {
-    override fun createPointer() = Pointer.hardPointer(this)
-    override fun computePresentation() = TargetPresentation.builder(entry.key).presentation()
-    override fun computeDocumentationHint() = escapeMarkup(entry.description)
-    override fun computeDocumentation() = DocumentationResult.documentation(html())
-
+internal class CitationDocumentation(private val entry: BibEntry) {
     internal fun html() = buildString {
-        append("<div class='definition'><b>").append(escapeMarkup(entry.title.ifBlank { entry.key })).append("</b></div>")
-        append("<div class='content'>")
+        append("<div><b>").append(escapeMarkup(entry.title.ifBlank { entry.key })).append("</b></div>")
+        append("<div>")
         for (line in listOf(entry.author, listOf(entry.publication, entry.year).filter(String::isNotBlank)
             .joinToString(" · "), entry.doi.takeIf(String::isNotBlank)?.let { "DOI $it" }.orEmpty())) {
             if (line.isNotBlank()) append(escapeMarkup(line)).append("<br>")

@@ -129,8 +129,8 @@
                 instance="cc.carm.plugin.intellij.quarkdown.settings.QuarkdownFormattingConfigurable"
                 bundle="messages.QuarkdownBundle"
                 key="qd.format.title"/>
-        <platform.backend.documentation.targetProvider order="first"
-                implementation="cc.carm.plugin.intellij.quarkdown.lang.reference.CitationDocumentationProvider"/>
+        <annotator language="Quarkdown"
+                   implementationClass="cc.carm.plugin.intellij.quarkdown.lang.reference.CitationAnnotator"/>
         <formattingService order="first"
                            implementation="cc.carm.plugin.intellij.quarkdown.lang.format.QuarkdownFormattingService"/>
 

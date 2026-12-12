@@ -6,7 +6,7 @@ import cc.carm.plugin.intellij.quarkdown.lang.table.DelimitedTable
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableByRows
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableModificationUtils
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableParser
-import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
+import cc.carm.plugin.intellij.quarkdown.lang.refreshHighlighting
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
@@ -19,7 +19,6 @@ import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.psi.PsiDocumentManager
-import com.intellij.psi.PsiFile
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBRadioButton
@@ -318,7 +317,7 @@ class TableEditorDialog(
         // table bars (inlay hints) re-collect immediately instead of only on close.
         val targetProject = project ?: return
         val psiFile = PsiDocumentManager.getInstance(targetProject).getPsiFile(document) ?: return
-        nudgeDaemonRestart(targetProject, psiFile)
+        refreshHighlighting(psiFile, "quarkdown table format")
     }
 
     /**
@@ -338,36 +337,6 @@ class TableEditorDialog(
             .firstOrNull { it.startOffset == targetStartOffset }
             ?.let { block -> return block.startOffset to block.endOffset }
         return null
-    }
-
-    /**
-     * Forces the daemon to re-highlight [psiFile] so the table bars (inlay hints)
-     * re-collect immediately. IDEA 2026.2+ deprecated `DaemonCodeAnalyzer.restart(PsiFile)`
-     * in favour of `restart(PsiFile, Object reason)`, but the new overload is not present
-     * in the 2025.2 compile SDK. To stay compatible with both generations without
-     * referencing a deprecated method in the bytecode, the matching `restart` overload is
-     * resolved and invoked reflectively: `restart(PsiFile, Object)` when available, else
-     * `restart(PsiFile)`.
-     */
-    private fun nudgeDaemonRestart(project: Project, psiFile: PsiFile) {
-        // Never restart the daemon in unit tests: the asynchronous re-highlight leaks
-        // temp-file handles and breaks the test fixture teardown on Windows.
-        if (com.intellij.openapi.application.ApplicationManager.getApplication().isUnitTestMode) return
-        val daemon = DaemonCodeAnalyzer.getInstance(project)
-        val methods = daemon.javaClass.methods
-        val modern = methods.firstOrNull {
-            it.name == "restart" && it.parameterCount == 2 && it.parameterTypes[0] == PsiFile::class.java
-        }
-        val legacy = methods.firstOrNull {
-            it.name == "restart" && it.parameterCount == 1 && it.parameterTypes[0] == PsiFile::class.java
-        }
-        val method = modern ?: legacy ?: return
-        val args: Array<Any> = if (method === modern) {
-            arrayOf(psiFile, "quarkdown table format")
-        } else {
-            arrayOf(psiFile)
-        }
-        method.invoke(daemon, *args)
     }
 
     // ------------------------------------------------------------------

@@ -2,6 +2,7 @@ package cc.carm.plugin.intellij.quarkdown.book
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
 import cc.carm.plugin.intellij.quarkdown.settings.QuarkdownSettings
+import cc.carm.plugin.intellij.quarkdown.lang.refreshHighlighting
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.EDT
@@ -14,6 +15,7 @@ import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Disposer
@@ -22,6 +24,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.psi.PsiManager
 import com.intellij.psi.search.FileTypeIndex
 import com.intellij.psi.search.GlobalSearchScope
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 internal data class BibFile(
@@ -104,7 +108,19 @@ internal class BookService(private val project: Project, private val scope: Coro
                 currentCoroutineContext().ensureActive()
                 val bibs = readBibliographies(graph, files)
                 currentCoroutineContext().ensureActive()
+                val refreshCitations = bibs != current.bibliographies ||
+                    bibs.isNotEmpty() && graph.pages.any { (path, page) ->
+                        val old = current.graph.pages[path]
+                        old !== page && old?.links != page.links
+                    }
                 snapshots.value = BookSnapshot(graph, files, preferredPath(), settings.followMainDocument, revision, bibs)
+                if (refreshCitations) withContext(Dispatchers.EDT) {
+                    for (file in FileEditorManager.getInstance(project).openFiles) {
+                        if (file.path in files) PsiManager.getInstance(project).findFile(file)?.let {
+                            refreshHighlighting(it, "quarkdown bibliography changed")
+                        }
+                    }
+                }
             }
         }
     }
