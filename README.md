@@ -23,6 +23,15 @@ enabling developers to write and edit Quarkdown documents with full IDE assistan
 
 ## Features & Advantages
 
+### Writing a book or presentation
+
+Open a `.qd` file and right-click **Quarkdown → Open Quarkdown Book**. The [authoring guide](.doc/authoring.md) walks through a two-file example.
+
+- **Navigate a manuscript** with a searchable outline, a chapter and asset browser, document checks, writing goals and slide thumbnails. Move sections together with their children or extract them to separate files.
+- **Edit text and tables** with smart lists, live templates, function intentions and configurable formatting. Paste a range from a spreadsheet, sort it in the table editor or import a CSV or TSV file.
+- **Insert references and citations** by searching the current book for headings, figures, tables, code, equations and BibTeX entries.
+- **Check the result** with synchronized preview, optional inline formulas and a visual page setup dialog. Save separate HTML and PDF run configurations.
+
 ### Writing & Editing
 
 - **Write in real time** — watch your Quarkdown document take shape with live editing, completion and formatting.

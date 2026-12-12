@@ -7,6 +7,21 @@
 
 ## [Unreleased]
 
+- `feat(editor)` Continue tasks and numbered lists, indent subtrees, extract variables, wrap selections and expand twelve live templates.
+- `feat(functions)` Use Alt+Enter to name arguments, convert them back to positional form, split or join lines and insert missing required parameters.
+- `feat(format)` Reformat Quarkdown with project-level rules, a side-by-side example and optional CJK spacing.
+- `feat(table)` Import spreadsheet ranges and CSV or TSV files, paste cells, sort rows, transpose and copy TSV.
+- `feat(book)` Follow the main document across included chapters, navigate and reorder sections, split or inline files and track writing progress.
+    - Choose a main document for shared chapters, or select **Use the Active Editor File** to restore file-by-file previews and builds.
+- `feat(references)` Browse reference targets with previews, add missing labels and search, complete and navigate BibTeX citations.
+- `feat(checks)` Review document issues, apply targeted fixes and locate, relink or insert local assets in Quarkdown Book.
+- `feat(preview)` Follow the editor in the embedded preview, double-click to return to source and navigate presentations by slide.
+    - Preview sync and in-editor formula rendering are opt-in. Formula hover previews can be disabled independently.
+- `feat(writing)` Add paragraph focus, formula previews and a TeX copy action.
+- `feat(project)` Start a thesis, résumé, book, slide deck or documentation project and edit the theme, fonts, page layout and running text visually.
+- `feat(build)` Save HTML and PDF configurations, open source locations from compiler messages and check the local toolchain.
+- `fix(parser)` Preserve source positions across Windows line endings, recognize tab-indented bodies and resolve public assets relative to the manuscript root.
+
 ## [1.3.3] - 2026-12-12
 
 - `fix(compatibility)` Use stable IntelliJ APIs for parameter hints, table controls, preview file selection and navigation.
