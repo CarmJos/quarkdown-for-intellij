@@ -1,6 +1,7 @@
 package cc.carm.plugin.intellij.quarkdown.lang.reference
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
+import cc.carm.plugin.intellij.quarkdown.book.BookService
 import cc.carm.plugin.intellij.quarkdown.lang.function.QuarkdownCallParser
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.project.Project
@@ -38,7 +39,14 @@ class QuarkdownReference(
             // the usages popup at the declaration.
             "label", "var-decl" -> resolveDeclarationLeaf()
             "var" -> resolveVar(project, virtualFile)
-            "read", "include", "image" -> resolveFile(project, virtualFile)
+            "read", "include", "includeall", "subdocument", "bibliography", "image" -> resolveFile(project, virtualFile)
+            "cite" -> {
+                val snapshot = BookService.get(project).current
+                val entry = snapshot.entries(virtualFile.path).firstOrNull { it.key == referenceText } ?: return null
+                val file = snapshot.bibliographies[entry.path]?.file?.takeIf { it.isValid } ?: return null
+                val psi = PsiManager.getInstance(project).findFile(file) ?: return null
+                CitationTarget(psi, entry).takeIf { it.isValid }
+            }
             "image-dir" -> resolveDirectory(project, virtualFile)
             else -> null
         }
@@ -89,6 +97,10 @@ class QuarkdownReference(
     }
 
     override fun isReferenceTo(element: PsiElement): Boolean {
+        if (referenceType == "cite") {
+            val entry = (element as? CitationTarget)?.entry ?: return false
+            return entry.key == referenceText && (resolve() as? CitationTarget)?.entry == entry
+        }
         // File-path references: the element is the resolved file or directory.
         if (referenceType in FILE_REFERENCE_TYPES) {
             val target = resolve() ?: return false
@@ -405,7 +417,7 @@ class QuarkdownReference(
 
     companion object {
         /** Reference types whose target is a file or directory (resolvable and renamable). */
-        internal val FILE_REFERENCE_TYPES = setOf("read", "include", "image", "image-dir")
+        internal val FILE_REFERENCE_TYPES = setOf("read", "include", "includeall", "subdocument", "bibliography", "image", "image-dir")
 
         /**
          * Renames the last path segment of [path] to [newName], preserving any directory

@@ -1,5 +1,8 @@
 package cc.carm.plugin.intellij.quarkdown.lang.reference
 
+import cc.carm.plugin.intellij.quarkdown.book.Bibliography
+import cc.carm.plugin.intellij.quarkdown.book.DocumentLinks
+import cc.carm.plugin.intellij.quarkdown.lang.QuarkdownSource
 import cc.carm.plugin.intellij.quarkdown.lang.function.QuarkdownCallParser
 
 /**
@@ -50,8 +53,24 @@ object QuarkdownReferenceParser {
                 varDeclAnchors(fileText) +
                 refAnchors(fileText) +
                 filePathAnchors(fileText) +
-                imagePathAnchors(fileText)
+                imagePathAnchors(fileText) + bookAnchors(fileText)
     }
+
+    private fun bookAnchors(text: String): List<Anchor> {
+        if (!bookFunction.containsMatchIn(text)) return emptyList()
+        val source = QuarkdownSource(text)
+        return buildList {
+            for (cite in Bibliography.citations(source)) add(Anchor(cite.start, cite.end, cite.key, "cite"))
+            for (link in DocumentLinks.parse(source)) {
+                val name = link.call?.name ?: continue
+                if (name in setOf("bibliography", "includeall", "subdocument")) {
+                    add(Anchor(link.start, link.end, link.path, name))
+                }
+            }
+        }
+    }
+
+    private val bookFunction = Regex("""\.(?:cite|bibliography|includeall|subdocument)\b""", RegexOption.IGNORE_CASE)
 
     /** `{#id}` label declarations. */
     private fun labelAnchors(fileText: String): List<Anchor> {

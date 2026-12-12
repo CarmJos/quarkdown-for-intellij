@@ -35,13 +35,26 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 
+internal data class BibFile(
+    val file: VirtualFile,
+    val stamp: Long,
+    val fromEditor: Boolean,
+    val entries: List<BibEntry>,
+)
+
 internal data class BookSnapshot(
     val graph: BookGraph = BookGraph.EMPTY,
     val files: Map<String, VirtualFile> = emptyMap(),
     val preferred: String? = null,
     val follow: Boolean = true,
     val revision: Long = 0L,
+    val bibliographies: Map<String, BibFile> = emptyMap(),
 ) {
+    fun entries(path: String): List<BibEntry> =
+        scope(path).flatMap { page ->
+            page.links.filter { it.kind == LinkKind.BIBLIOGRAPHY }.mapNotNull { it.target(page.path) }
+        }.distinct().flatMap { bibliographies[it]?.entries.orEmpty() }
+
     fun selection(path: String): BookSelection =
         if (follow) graph.select(path, preferred) else BookSelection(path, emptyList(), false)
 
@@ -89,7 +102,9 @@ internal class BookService(private val project: Project, private val scope: Coro
                 if (revision > 1) delay(240)
                 val (graph, files) = readProject()
                 currentCoroutineContext().ensureActive()
-                snapshots.value = BookSnapshot(graph, files, preferredPath(), settings.followMainDocument, revision)
+                val bibs = readBibliographies(graph, files)
+                currentCoroutineContext().ensureActive()
+                snapshots.value = BookSnapshot(graph, files, preferredPath(), settings.followMainDocument, revision, bibs)
             }
         }
     }
@@ -157,6 +172,42 @@ internal class BookService(private val project: Project, private val scope: Coro
         }
         cache = pages
         return BookGraph(pages.mapValues { it.value.page }, incomplete) to files
+    }
+
+    private suspend fun readBibliographies(graph: BookGraph, files: Map<String, VirtualFile>): Map<String, BibFile> {
+        val result = linkedMapOf<String, BibFile>()
+        val previous = current.bibliographies
+        var remaining = MAX_TOTAL_CHARS.toLong()
+        for (page in graph.pages.values) {
+            val owner = files[page.path] ?: continue
+            for (link in page.links) {
+                if (link.kind != LinkKind.BIBLIOGRAPHY || !link.path.endsWith(".bib", true)) continue
+                val path = link.target(page.path) ?: continue
+                if (path in result) continue
+                currentCoroutineContext().ensureActive()
+                val data = try {
+                    readAction {
+                        val file = owner.fileSystem.findFileByPath(path) ?: return@readAction null
+                        if (!file.isValid || file.isDirectory || file.length > minOf(remaining, MAX_PAGE_CHARS * 2L) ||
+                            !ProjectFileIndex.getInstance(project).isInContent(file)) return@readAction null
+                        val document = FileDocumentManager.getInstance().getCachedDocument(file)
+                        val stamp = document?.modificationStamp ?: file.modificationStamp
+                        val old = previous[path]
+                        if (old != null && old.file == file && old.stamp == stamp && old.fromEditor == (document != null)) {
+                            return@readAction old to null
+                        }
+                        BibFile(file, stamp, document != null, emptyList()) to (document?.text ?: VfsUtilCore.loadText(file))
+                    }
+                } catch (e: IOException) {
+                    Logger.getInstance(BookService::class.java).debug("Cannot read bibliography $path", e)
+                    null
+                } ?: continue
+                val (file, text) = data
+                remaining -= file.file.length
+                result[path] = if (text == null) file else file.copy(entries = Bibliography.parse(path, text))
+            }
+        }
+        return result
     }
 
     private suspend fun readPage(file: VirtualFile, path: String, limit: Int): CachedPage? {

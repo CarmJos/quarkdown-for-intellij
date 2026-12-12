@@ -95,7 +95,7 @@ class QuarkdownCompletionContributor : CompletionContributor() {
         // ------------------------------------------------------------------
 
         /** Functions whose value argument is a file path. */
-        private val PATH_FUNCTIONS = setOf("include", "read")
+        private val PATH_FUNCTIONS = setOf("include", "read", "bibliography", "subdocument")
 
         /** Parameter names that carry a file path (named-argument syntax). */
         private val PATH_PARAM_NAMES = setOf("path", "file", "source", "src", "url")
@@ -108,7 +108,7 @@ class QuarkdownCompletionContributor : CompletionContributor() {
             if (ctx.functionName !in PATH_FUNCTIONS) return
             val arg = ctx.currentArg ?: return
             if (!isPathArg(ctx.functionName, arg, ctx.allArgs)) return
-            suggestFilePaths(parameters, arg, ctx.valuePrefix, wrapInBraces = false, result)
+            suggestFilePaths(parameters, arg, ctx.valuePrefix, wrapInBraces = false, ctx.functionName, result)
         }
 
         private fun maybeSuggestFilePathAfterColon(
@@ -118,7 +118,7 @@ class QuarkdownCompletionContributor : CompletionContributor() {
         ) {
             if (ctx.functionName !in PATH_FUNCTIONS) return
             if ((ctx.pendingNamedParam ?: "") !in PATH_PARAM_NAMES) return
-            suggestFilePaths(parameters, null, "", wrapInBraces = true, result)
+            suggestFilePaths(parameters, null, "", wrapInBraces = true, ctx.functionName, result)
         }
 
         /** True when [arg] carries the file path of a path-taking function. */
@@ -186,6 +186,7 @@ class QuarkdownCompletionContributor : CompletionContributor() {
             arg: Arg?,
             valuePrefix: String,
             wrapInBraces: Boolean,
+            functionName: String,
             result: CompletionResultSet
         ) {
             val psiFile = parameters.originalFile
@@ -223,6 +224,11 @@ class QuarkdownCompletionContributor : CompletionContributor() {
             val showHidden = lowerName.startsWith(".")
             for (child in base.children.sortedWith(compareBy({ it.isDirectory }, { it.name.lowercase() }))) {
                 if (!showHidden && child.name.startsWith(".")) continue
+                if (!child.isDirectory) {
+                    val ext = child.extension?.lowercase()
+                    if (functionName == "bibliography" && ext !in setOf("bib", "json", "yaml", "yml", "ris", "enl", "enw")) continue
+                    if (functionName == "subdocument" && ext != "qd" && ext != "md") continue
+                }
                 if (!child.name.lowercase().startsWith(lowerName)) continue
                 result.addElement(
                     buildPathLookup(

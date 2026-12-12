@@ -129,6 +129,8 @@
                 instance="cc.carm.plugin.intellij.quarkdown.settings.QuarkdownFormattingConfigurable"
                 bundle="messages.QuarkdownBundle"
                 key="qd.format.title"/>
+        <platform.backend.documentation.targetProvider order="first"
+                implementation="cc.carm.plugin.intellij.quarkdown.lang.reference.CitationDocumentationProvider"/>
         <formattingService order="first"
                            implementation="cc.carm.plugin.intellij.quarkdown.lang.format.QuarkdownFormattingService"/>
 
@@ -545,6 +547,7 @@
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
             <action id="Quarkdown.OpenBook" class="cc.carm.plugin.intellij.quarkdown.ui.book.OpenBookAction"/>
             <action id="Quarkdown.InsertReference" class="cc.carm.plugin.intellij.quarkdown.ui.book.InsertReferenceAction"/>
+            <action id="Quarkdown.InsertCitation" class="cc.carm.plugin.intellij.quarkdown.ui.book.InsertCitationAction"/>
             <group id="Quarkdown.MainDocument" popup="true"
                    class="cc.carm.plugin.intellij.quarkdown.book.MainDocumentGroup">
                 <action id="Quarkdown.SetMainDocument" class="cc.carm.plugin.intellij.quarkdown.book.SetMainDocumentAction"/>
