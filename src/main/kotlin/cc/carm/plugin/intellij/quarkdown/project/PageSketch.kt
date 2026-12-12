@@ -24,6 +24,7 @@ internal data class Sketch(
     val ratio: Double = if (type == "slides") 16.0 / 9 else if (type == "docs") 1.5 else 0.73,
     val margin: Double = 0.1,
     val author: String = "",
+    val headingFont: String = "",
 )
 
 internal class PageSketch(initial: Sketch) : JPanel() {
@@ -92,7 +93,7 @@ internal class PageSketch(initial: Sketch) : JPanel() {
         val usable = w - x - side
         fun text(s: String, y: Int, size: Int, color: Color, bold: Boolean = false, center: Boolean = false) {
             if (s.isBlank()) return
-            var font = Font(family, if (bold) Font.BOLD else Font.PLAIN, size)
+            var font = Font(if (bold) p.headingFont.ifBlank { family } else family, if (bold) Font.BOLD else Font.PLAIN, size)
             if (font.canDisplayUpTo(s) >= 0) font = this.font.deriveFont(font.style, size.toFloat())
             g.font = font
             g.color = color
