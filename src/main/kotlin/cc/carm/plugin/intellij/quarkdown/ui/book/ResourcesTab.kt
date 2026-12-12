@@ -16,7 +16,6 @@ import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.util.text.StringUtil
-import com.intellij.ui.SearchTextField
 import com.intellij.ui.components.JBLabel
 import com.intellij.util.ui.JBUI
 import kotlinx.coroutines.Dispatchers
@@ -28,11 +27,10 @@ import java.awt.datatransfer.StringSelection
 import javax.swing.DefaultComboBoxModel
 import javax.swing.JButton
 import javax.swing.JPanel
-import javax.swing.SwingConstants
 
 internal class ResourcesTab(project: Project, reader: BookReportReader) : ReportTab(project, message("qd.asset.title"), reader) {
     private val summary = JBLabel()
-    private val search = SearchTextField(false)
+    private val search = bookSearch(message("qd.asset.search"))
     private val kind = ComboBox((listOf(message("qd.asset.all"), message("qd.asset.missing"), message("qd.asset.unused")) +
         ResourceKind.entries.map { message(it.key) }).toTypedArray())
     private val listing = BookList<ResourceItem> { item ->
@@ -51,7 +49,7 @@ internal class ResourcesTab(project: Project, reader: BookReportReader) : Report
         val path = report?.resources?.main?.let { BookPaths.relative(it, item.path) } ?: item.path
         BookRow(item.name, "$status   ·   $path", icon)
     }
-    private val preview = JBLabel("", SwingConstants.CENTER)
+    private val preview = ThumbnailLabel()
     private val info = JBLabel()
     private val usage = ComboBox<String>()
     private val visit = JButton(message("qd.check.go"))
@@ -62,31 +60,24 @@ internal class ResourcesTab(project: Project, reader: BookReportReader) : Report
     private var thumbnail: Job? = null
 
     init {
-        add(JPanel(MigLayout("insets 8 10 5 10, fillx, wrap 2", "[grow,fill][]")).apply {
-            add(summary, "width 0:200")
-            add(toolbar("QuarkdownBookAssets", bookAction(message("qd.outline.refresh"), AllIcons.Actions.Refresh) {
-                books.refresh()
-            }), "align right")
-            add(search, "width 40:150")
-            add(kind, "width 80:130")
-        }, BorderLayout.NORTH)
+        add(reportHeader("QuarkdownBookAssets", summary, search, kind), BorderLayout.NORTH)
         add(listing.pane)
-        add(JPanel(MigLayout("insets 8 10 10 10, fillx, wrap 3", "[grow,fill][][]")).apply {
-            add(preview, "span 3, growx, width 0:230, height 64:112:124, hidemode 3")
-            add(info, "span 3, width 0:260, growx")
-            add(usage, "width 55:135")
+        add(JPanel(MigLayout("insets 8 10 10 10, fillx, wrap 2, gap 4", "[grow,fill][grow,fill]")).apply {
+            add(preview, "span 2, growx, width 0:230, height 64:112:124, hidemode 3")
+            add(info, "span 2, width 0:260, growx")
+            add(usage, "width 60:120")
             add(visit)
+            add(copy)
             add(relink)
             add(open)
-            add(copy)
             add(insert)
         }, BorderLayout.SOUTH)
-        search.textEditor.emptyText.text = message("qd.asset.search")
         search.textEditor.onTextChanged { populate() }
         search.textEditor.navigateList(listing)
         kind.addActionListener { populate() }
         listing.onOpen { item -> if (!item.missing) go(item.path, 0) else selectedUse()?.let { go(it.owner, it.link.start) } }
         listing.addListSelectionListener { if (!it.valueIsAdjusting) showItem() }
+        usage.addActionListener { usage.toolTipText = usage.selectedItem as? String }
         visit.addActionListener { selectedUse()?.let { go(it.owner, it.link.start) } }
         relink.addActionListener {
             val use = selectedUse() ?: return@addActionListener
@@ -139,6 +130,7 @@ internal class ResourcesTab(project: Project, reader: BookReportReader) : Report
         preview.isVisible = item?.kind == ResourceKind.IMAGE && !item.missing
         val uses = item?.uses.orEmpty()
         usage.model = DefaultComboBoxModel(uses.map { report?.location(it.owner, it.link.start) ?: it.owner }.toTypedArray())
+        usage.toolTipText = usage.selectedItem as? String
         usage.isEnabled = uses.isNotEmpty()
         visit.isEnabled = usage.isEnabled
         relink.isEnabled = usage.isEnabled
@@ -150,7 +142,7 @@ internal class ResourcesTab(project: Project, reader: BookReportReader) : Report
             if (item.unused) message("qd.asset.review") else null).joinToString("   ·   ")
         info.toolTipText = info.text
         if (item != null && preview.isVisible) {
-            val width = (this.width - JBUI.scale(24)).coerceIn(JBUI.scale(180), JBUI.scale(540))
+            val width = JBUI.scale(540)
             val height = JBUI.scale(110)
             thumbnail = project.authoringTask {
                 val image = withContext(Dispatchers.IO) { LocalThumbnail.load(item.path, width, height) }

@@ -60,8 +60,11 @@ internal class StatisticsTab(project: Project) : BookTab(project, message("qd.st
         add(JPanel(MigLayout("insets 12, fillx, wrap 2", "[grow,fill][]")).apply {
             add(total, "span 2, width 0:200")
             add(detail, "span 2, width 0:200")
-            add(JBLabel(message("qd.stats.goal")).apply { labelFor = goal }, "gaptop 10")
-            add(goal, "width 100, gaptop 10")
+            add(JBLabel(message("qd.stats.goal")).apply {
+                labelFor = goal
+                toolTipText = text
+            }, "width 0:pref, gaptop 10")
+            add(goal, "width 80:108, gaptop 10")
             add(progress, "span 2, growx")
             add(daily, "span 2, width 0:200")
         }, BorderLayout.NORTH)
@@ -76,8 +79,10 @@ internal class StatisticsTab(project: Project) : BookTab(project, message("qd.st
         table.setShowGrid(false)
         table.columnModel.getColumn(0).preferredWidth = JBUI.scale(200)
         for (c in 1..2) table.columnModel.getColumn(c).apply {
-            preferredWidth = JBUI.scale(68)
-            maxWidth = JBUI.scale(88)
+            val header = table.tableHeader
+            minWidth = header.getFontMetrics(header.font).stringWidth(model.getColumnName(c)) + JBUI.scale(18)
+            preferredWidth = maxOf(minWidth, JBUI.scale(68))
+            maxWidth = maxOf(minWidth, JBUI.scale(88))
         }
         table.columnModel.getColumn(0).cellRenderer = object : DefaultTableCellRenderer() {
             override fun getTableCellRendererComponent(t: javax.swing.JTable, value: Any?, selected: Boolean,

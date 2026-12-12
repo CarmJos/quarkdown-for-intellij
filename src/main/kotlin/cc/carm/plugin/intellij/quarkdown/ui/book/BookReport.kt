@@ -12,6 +12,7 @@ import cc.carm.plugin.intellij.quarkdown.book.Finding
 import cc.carm.plugin.intellij.quarkdown.book.ResourceFile
 import cc.carm.plugin.intellij.quarkdown.book.ResourceKind
 import cc.carm.plugin.intellij.quarkdown.lang.format.SourceChange
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.command.WriteCommandAction
@@ -27,12 +28,18 @@ import com.intellij.openapi.vfs.VFileProperty
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.ui.SearchTextField
+import com.intellij.ui.components.JBLabel
+import com.intellij.util.ui.JBUI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import net.miginfocom.swing.MigLayout
 import org.jetbrains.annotations.Nls
 import java.awt.event.HierarchyEvent
+import javax.swing.JComboBox
+import javax.swing.JPanel
 
 internal data class BookReport(
     val source: BookView,
@@ -141,6 +148,20 @@ internal abstract class ReportTab(
     }
 
     protected abstract fun populate()
+
+    // The summary shares its row with just Refresh. A wide filter must not truncate the counts above it.
+    protected fun reportHeader(place: String, summary: JBLabel, search: SearchTextField, filter: JComboBox<*>) =
+        JPanel(MigLayout("insets 8 10 5 10, fillx, wrap 2, gapx 5", "[grow,fill][]")).apply {
+            summary.font = JBUI.Fonts.smallFont()
+            add(summary, "span 2, split 2, width 0:210, growx, pushx")
+            add(toolbar(place, bookAction(message("qd.outline.refresh"), AllIcons.Actions.Refresh) {
+                books.refresh()
+            }), "width pref!, wrap")
+            add(search, "width 48:155")
+            filter.toolTipText = filter.selectedItem?.toString()
+            filter.addActionListener { filter.toolTipText = filter.selectedItem?.toString() }
+            add(filter, "width 110:pref")
+        }
 
     protected fun go(path: String, offset: Int) {
         val file = view.snapshot.files[path] ?: view.snapshot.bibliographies[path]?.file ?: report?.files?.get(path)

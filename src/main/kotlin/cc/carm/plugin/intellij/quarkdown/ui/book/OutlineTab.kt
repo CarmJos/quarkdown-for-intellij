@@ -10,7 +10,6 @@ import com.intellij.icons.AllIcons
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.ui.ColoredTreeCellRenderer
-import com.intellij.ui.SearchTextField
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
@@ -49,7 +48,7 @@ internal class OutlineTab(project: Project) : BookTab(project, message("qd.outli
     }
 
     private val roots = ComboBox<Choice>()
-    private val search = SearchTextField(false)
+    private val search = bookSearch(message("qd.outline.search"))
     private val tree = Tree(DefaultMutableTreeNode())
     private val summary = JBLabel()
     private var rendering = false
@@ -65,7 +64,6 @@ internal class OutlineTab(project: Project) : BookTab(project, message("qd.outli
                 if (choice.follow) books.chooseMain(view.snapshot.files[choice.path]) else books.followMain(false)
             }
         }
-        search.textEditor.emptyText.text = message("qd.outline.search")
         search.textEditor.onTextChanged { rebuild() }
         val tools = toolbar("QuarkdownBookOutline",
             bookAction(message("qd.outline.up"), AllIcons.Actions.MoveUp, { sibling(-1) != null }) { move(-1) },

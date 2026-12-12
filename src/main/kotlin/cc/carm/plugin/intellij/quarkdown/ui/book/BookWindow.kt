@@ -27,6 +27,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.ui.SearchTextField
 import com.intellij.ui.content.ContentFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -160,6 +161,25 @@ internal fun bookAction(@Nls text: String, icon: Icon, enabled: () -> Boolean = 
         override fun update(e: AnActionEvent) { e.presentation.isEnabled = enabled() }
         override fun actionPerformed(e: AnActionEvent) { if (enabled()) perform() }
     }
+
+/** Keep search help available to assistive tools even when the full prompt cannot fit in the dock. */
+internal fun bookSearch(@Nls hint: String): SearchTextField = object : SearchTextField(false) {
+    private val short = message("qd.book.search")
+
+    init {
+        textEditor.accessibleContext.accessibleName = hint
+        textEditor.toolTipText = hint
+        textEditor.emptyText.text = short
+    }
+
+    override fun doLayout() {
+        super.doLayout()
+        val field = textEditor
+        val space = field.width - field.insets.left - field.insets.right
+        val prompt = if (space >= field.getFontMetrics(field.font).stringWidth(hint)) hint else short
+        if (field.emptyText.text != prompt) field.emptyText.text = prompt
+    }
+}
 
 internal fun JTextComponent.onTextChanged(block: () -> Unit) {
     document.addDocumentListener(object : DocumentListener {

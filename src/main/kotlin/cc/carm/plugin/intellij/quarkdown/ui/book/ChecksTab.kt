@@ -12,9 +12,10 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.popup.JBPopupFactory
-import com.intellij.ui.SearchTextField
 import com.intellij.ui.components.JBLabel
+import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.components.JBTextArea
+import com.intellij.util.ui.JBUI
 import net.miginfocom.swing.MigLayout
 import java.awt.BorderLayout
 import javax.swing.JButton
@@ -22,7 +23,7 @@ import javax.swing.JPanel
 
 internal class ChecksTab(project: Project, reader: BookReportReader) : ReportTab(project, message("qd.check.title"), reader) {
     private val summary = JBLabel()
-    private val search = SearchTextField(false)
+    private val search = bookSearch(message("qd.check.search"))
     private val severity = ComboBox(arrayOf(message("qd.check.all"), message("qd.check.errors"),
         message("qd.check.warnings"), message("qd.check.notes")))
     private val navigate = JButton(message("qd.check.go"))
@@ -46,21 +47,17 @@ internal class ChecksTab(project: Project, reader: BookReportReader) : ReportTab
     }
 
     init {
-        add(JPanel(MigLayout("insets 8 10 5 10, fillx, wrap 2", "[grow,fill][]")).apply {
-            add(summary, "width 0:210")
-            add(toolbar("QuarkdownBookChecks", bookAction(message("qd.outline.refresh"), AllIcons.Actions.Refresh) {
-                books.refresh()
-            }), "align right")
-            add(search, "width 50:160")
-            add(severity, "width 70:110")
-        }, BorderLayout.NORTH)
+        add(reportHeader("QuarkdownBookChecks", summary, search, severity), BorderLayout.NORTH)
         add(findings.pane)
-        add(JPanel(MigLayout("insets 10, fillx, wrap 2", "[][grow]")).apply {
-            add(description, "span 2, width 0:260, growx, height 46:58:76")
+        add(JPanel(MigLayout("insets 10 6 10 6, fillx, wrap 2, gapx 4", "[][grow]")).apply {
+            add(JBScrollPane(description).apply {
+                border = JBUI.Borders.empty()
+                isOpaque = false
+                viewport.isOpaque = false
+            }, "span 2, width 0:260, growx, gapx 4 4, height 46:72:94")
             add(navigate)
             add(repair, "width 60:pref, align right")
         }, BorderLayout.SOUTH)
-        search.textEditor.emptyText.text = message("qd.check.search")
         search.textEditor.onTextChanged { populate() }
         search.textEditor.navigateList(findings)
         severity.addActionListener { populate() }
@@ -104,7 +101,10 @@ internal class ChecksTab(project: Project, reader: BookReportReader) : ReportTab
             else -> null
         }
         repair.isVisible = action != null
-        if (action != null) repair.text = message(action)
+        if (action != null) {
+            repair.text = message(action)
+            repair.toolTipText = repair.text
+        }
         description.text = if (item == null) "" else message(item.check.key + ".help") +
             item.detail.takeIf { it.isNotBlank() }?.let { "\n$it" }.orEmpty()
         description.caretPosition = 0
