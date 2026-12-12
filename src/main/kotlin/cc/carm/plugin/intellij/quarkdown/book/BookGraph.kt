@@ -6,6 +6,9 @@ import java.io.File
 internal class BookPage(val path: String, val text: String) {
     val source = QuarkdownSource(text)
     val links = DocumentLinks.parse(source)
+    val outline: List<BookElement> by lazy(LazyThreadSafetyMode.PUBLICATION) { BookOutline.scan(this) }
+    val headings by lazy(LazyThreadSafetyMode.PUBLICATION) { outline.filter { it.level > 0 } }
+    val stats by lazy(LazyThreadSafetyMode.PUBLICATION) { WordStats.count(this) }
     val name: String get() = path.substringAfterLast('/')
 }
 
