@@ -3,11 +3,15 @@ package cc.carm.plugin.intellij.quarkdown.ui.preview
 import cc.carm.plugin.intellij.quarkdown.QuarkdownBundle
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
 import cc.carm.plugin.intellij.quarkdown.QuarkdownIcons
+import cc.carm.plugin.intellij.quarkdown.lang.preview.BuildMessageFilter
 import cc.carm.plugin.intellij.quarkdown.lang.preview.QuarkdownPreviewService
+import com.intellij.execution.filters.TextConsoleBuilderFactory
+import com.intellij.execution.ui.ConsoleViewContentType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionToolbar
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.fileChooser.FileChooser
@@ -32,7 +36,6 @@ import org.cef.network.CefRequest
 import java.awt.BorderLayout
 import java.awt.Cursor
 import java.awt.FlowLayout
-import java.awt.Font
 import java.awt.GridBagLayout
 import java.io.File
 import javax.swing.Box
@@ -42,10 +45,7 @@ import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.JProgressBar
-import javax.swing.JScrollPane
-import javax.swing.JTextArea
 import javax.swing.SwingConstants
-import javax.swing.SwingUtilities
 import javax.swing.Timer
 import kotlin.math.roundToInt
 
@@ -457,24 +457,24 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
 
     private fun showFullLog() {
         val log = service.fullLogText().ifBlank { QuarkdownBundle.message("quarkdown.preview.view.log.empty") }
-        val textArea = JTextArea(log).apply {
-            isEditable = false
-            font = Font(Font.MONOSPACED, Font.PLAIN, 12)
-            // Place the caret at the end so the viewport scrolls to the newest output.
-            caretPosition = log.length
-        }
-        val scroll = JScrollPane(textArea).apply { preferredSize = JBUI.size(720, 420) }
         val builder = DialogBuilder(project)
         builder.setTitle(QuarkdownBundle.message("quarkdown.preview.view.log.title"))
-        builder.setCenterPanel(scroll)
+        val console = TextConsoleBuilderFactory.getInstance().createBuilder(project).apply {
+            setViewer(true)
+            service.previewFile?.let { addFilter(BuildMessageFilter(project, it.path)) }
+        }.console
+        builder.addDisposable(console)
+        val tools = ActionManager.getInstance().createActionToolbar(
+            "QuarkdownPreviewLog", DefaultActionGroup(*console.createConsoleActions()), true)
+        tools.targetComponent = console.component
+        builder.setCenterPanel(JPanel(BorderLayout()).apply {
+            preferredSize = JBUI.size(760, 420)
+            add(tools.component, BorderLayout.NORTH)
+            add(console.component)
+        })
         builder.addOkAction()
-        // The text area must be laid out before the viewport can be positioned, so scroll
-        // to the bottom after the dialog has been shown.
-        builder.show()
-        SwingUtilities.invokeLater {
-            textArea.setCaretPosition(textArea.text.length)
-            scroll.verticalScrollBar.value = scroll.verticalScrollBar.maximum
-        }
+        console.print(log + "\n", ConsoleViewContentType.NORMAL_OUTPUT)
+        builder.showNotModal()
     }
 
     // ------------------------------------------------------------------

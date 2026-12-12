@@ -32,6 +32,10 @@ class QuarkdownBuildRunConfiguration(
         val line = GeneralCommandLine(commandLine)
         project.basePath?.let { line.setWorkDirectory(it) }
         return object : CommandLineState(environment) {
+            init {
+                commandLine.getOrNull(2)?.let { addConsoleFilters(BuildMessageFilter(project, it.replace('\\', '/'))) }
+            }
+
             override fun startProcess(): ProcessHandler =
                 // Colored process handler decodes ANSI escape sequences emitted by the
                 // Quarkdown CLI and renders them as colored console output (instead of
