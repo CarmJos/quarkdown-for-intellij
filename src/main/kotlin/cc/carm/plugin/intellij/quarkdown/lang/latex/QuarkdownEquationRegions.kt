@@ -171,14 +171,14 @@ object QuarkdownEquationRegions {
                 continue
             }
             if (text.substring(openEnd, closeStart).isNotBlank()) {
-                val kind = if (isLineStartOnly(text, i) && isLineEndOnly(text, closeStart + run)) {
+                val end = idTagEnd(text, closeStart + run)
+                val kind = if (isLineStartOnly(text, i) && isLineEndOnly(text, end)) {
                     Kind.BLOCK
                 } else {
                     Kind.INLINE
                 }
                 // The occurrence spans the `$` delimiters and a trailing `{#id}` tag as well.
-                val closeEnd = closeStart + run
-                regions += Region(kind, openEnd, closeStart, i, idTagEnd(text, closeEnd))
+                regions += Region(kind, openEnd, closeStart, i, end)
             }
             i = closeStart + run
         }
@@ -471,7 +471,8 @@ object QuarkdownEquationRegions {
         if (i >= text.length || text[i] != '{') return from
         val close = text.indexOf('}', i + 1)
         if (close < 0) return from
-        if (!text.substring(i + 1, close).trim().startsWith("#")) return from
+        val label = text.substring(i + 1, close)
+        if (label.any { it == '\n' || it == '\r' || it == '{' } || !label.trim().startsWith("#")) return from
         return close + 1
     }
 

@@ -13,6 +13,16 @@ import org.junit.Test
  * the closing `$`.
  */
 class QuarkdownEquationRegionsTest {
+    @Test
+    fun `a same-line label is part of the block but a malformed label cannot absorb the next line`() {
+        val valid = "$ x $ {#formula}"
+        val block = QuarkdownEquationRegions.find(valid).regions.single()
+        assertEquals(QuarkdownEquationRegions.Kind.BLOCK, block.kind)
+        assertEquals(valid.length, block.spanEnd)
+        val broken = "$ x $ {#formula\n# Heading {#heading}"
+        assertEquals(5, QuarkdownEquationRegions.find(broken).regions.single().spanEnd)
+    }
+
 
     private fun find(text: String) = QuarkdownEquationRegions.find(text)
 
