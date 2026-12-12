@@ -3,11 +3,13 @@ package cc.carm.plugin.intellij.quarkdown.lang.preview
 import cc.carm.plugin.intellij.quarkdown.book.BookElement
 import cc.carm.plugin.intellij.quarkdown.book.BookFlow
 import cc.carm.plugin.intellij.quarkdown.book.BookGraph
+import cc.carm.plugin.intellij.quarkdown.book.SlideDeck
 import cc.carm.plugin.intellij.quarkdown.lang.reference.QuarkdownReferenceLabelResolver.Kind
 
 /** Only inert identifiers, structural kinds and ordinals cross into Chromium. */
 internal class PreviewMap(graph: BookGraph, root: String) {
     private val flow = BookFlow(graph, root)
+    private val deck = SlideDeck.create(graph, root, flow)
     data class Stop(val target: BookElement, val kind: String, val ordinal: Int, val position: Int)
     val stops: List<Stop> = buildList {
         val counts = mutableMapOf<String, Int>()
@@ -41,7 +43,7 @@ internal class PreviewMap(graph: BookGraph, root: String) {
         """["${stop.kind}","$id",${stop.ordinal}]"""
     }
 
-    data class Position(val index: Int, val between: Double, val progress: Double)
+    data class Position(val index: Int, val between: Double, val progress: Double, val slide: Int = -1)
 
     fun resolve(path: String, offset: Int): Position? {
         val pos = flow.position(path, offset) ?: return null
@@ -51,7 +53,8 @@ internal class PreviewMap(graph: BookGraph, root: String) {
         val start = current?.let { it.position + it.target.end - it.target.start } ?: 0
         val end = stops.getOrNull(index + 1)?.position ?: flow.length
         val fraction = ((pos - start).toDouble() / (end - start).coerceAtLeast(1)).coerceIn(0.0, 1.0)
-        return Position(index, fraction, pos.toDouble() / flow.length.coerceAtLeast(1))
+        val slide = deck?.at(path, offset)?.number ?: 0
+        return Position(index, fraction, pos.toDouble() / flow.length.coerceAtLeast(1), slide - 1)
     }
 
     fun target(message: String, token: String): BookElement? {

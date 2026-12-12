@@ -25,6 +25,7 @@ internal data class Sketch(
     val margin: Double = 0.1,
     val author: String = "",
     val headingFont: String = "",
+    val lines: List<String>? = null,
 )
 
 internal class PageSketch(initial: Sketch) : JPanel() {
@@ -56,7 +57,7 @@ internal class PageSketch(initial: Sketch) : JPanel() {
 
     private fun draw(g: Graphics2D) {
         val p = value
-        val pad = JBUI.scale(12)
+        val pad = JBUI.scale(if (p.lines == null) 12 else 5)
         val w = min(width - 2 * pad, ((height - 2 * pad) * p.ratio).toInt())
         val h = (w / p.ratio).toInt()
         if (w < 50 || h < 50) return
@@ -123,9 +124,17 @@ internal class PageSketch(initial: Sketch) : JPanel() {
         val step = (scale * .05).toInt().coerceAtLeast(5)
         if (p.layout != "minimal" && !band) line(x, y, usable / 4, lineHeight, accent)
         y += step * 2
-        for (length in listOf(.98, .86, .94, .57)) {
-            if (y < h - step * 2) line(x, y, (usable * length).toInt(), lineHeight, muted)
-            y += step
+        if (p.lines != null) {
+            for (content in p.lines) {
+                if (y >= h - small - 8) break
+                text(content, y, small, ink)
+                y += small + 3
+            }
+        } else {
+            for (length in listOf(.98, .86, .94, .57)) {
+                if (y < h - step * 2) line(x, y, (usable * length).toInt(), lineHeight, muted)
+                y += step
+            }
         }
         if (!slide && y + step * 5 < h) {
             y += step

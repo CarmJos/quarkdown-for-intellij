@@ -135,7 +135,7 @@ internal class PreviewSync(
         val file = FileDocumentManager.getInstance().getFile(editor.document) ?: return
         val offset = if (preferCaret) editor.caretModel.offset else leadingLine(editor)
         val position = map?.resolve(file.path, offset) ?: return
-        execute("window.__quarkdownAuthoring?.move(${position.index},${position.between},${position.progress})")
+        execute("window.__quarkdownAuthoring?.move(${position.index},${position.between},${position.progress},${position.slide})")
     }
 
     private fun leadingLine(editor: Editor): Int {

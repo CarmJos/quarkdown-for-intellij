@@ -64,7 +64,7 @@
         const current = currentDocument();
         if (!current?.body || !position) return;
         if (doc !== current || targets.some(node => node && !node.isConnected)) bind(current);
-        const [index, fraction, progress] = position;
+        const [index, fraction, progress, slideIndex] = position;
         if (index >= 0 && !targets[index] && attempts++ < 6) {
             bind(current);
             retry = setTimeout(jump, 160);
@@ -72,10 +72,15 @@
         }
         const win = doc.defaultView;
         const node = targets[index];
-        const slide = node?.closest(".slides section");
-        if (slide && win.Reveal?.slide && win.Reveal?.getIndices) {
-            const indices = win.Reveal.getIndices(slide);
-            win.Reveal.slide(indices.h, indices.v);
+        if (slideIndex >= 0 && doc.body.classList.contains("quarkdown-slides")) {
+            if (win.Reveal?.isReady?.()) {
+                const slide = node?.closest(".slides section");
+                const indices = slide && win.Reveal.getIndices?.(slide);
+                const horizontal = Math.max(indices?.h ?? 0, slideIndex);
+                win.Reveal.slide(horizontal, indices?.v ?? 0);
+            } else if (attempts++ < 10) {
+                retry = setTimeout(jump, 180);
+            }
             return;
         }
         const height = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
@@ -104,8 +109,8 @@
         frame.addEventListener("load", activate);
     }
     window.__quarkdownAuthoring = {
-        move: (index, fraction, progress) => {
-            position = [index, fraction, progress];
+        move: (index, fraction, progress, slideIndex) => {
+            position = [index, fraction, progress, slideIndex];
             attempts = 0;
             jump();
         },
