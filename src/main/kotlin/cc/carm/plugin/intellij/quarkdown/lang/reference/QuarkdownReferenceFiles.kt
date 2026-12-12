@@ -1,6 +1,7 @@
 package cc.carm.plugin.intellij.quarkdown.lang.reference
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
+import cc.carm.plugin.intellij.quarkdown.book.BookService
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiFile
@@ -53,7 +54,12 @@ object QuarkdownReferenceFiles {
                 QuarkdownReferenceIndex.findFilesWithAnchor(scope, anchorId)
             }
 
-        indexedFiles
+        // Current file, then its own book in include order. Keep other project
+        // files as a fallback for dynamic includes and references in older projects.
+        val order = currentFile?.virtualFile?.let { file ->
+            BookService.get(project).current.scope(file.path).mapIndexed { i, page -> page.path to i }.toMap()
+        }.orEmpty()
+        indexedFiles.sortedWith(compareBy({ order[it.path] ?: Int.MAX_VALUE }, { it.path }))
             .mapNotNull { psiManager.findFile(it) }
             .forEach { result.add(it) }
         return result.toList()
