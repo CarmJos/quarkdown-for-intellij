@@ -8,6 +8,7 @@ import cc.carm.plugin.intellij.quarkdown.book.BookPage
 import cc.carm.plugin.intellij.quarkdown.book.BookSelection
 import cc.carm.plugin.intellij.quarkdown.book.BookService
 import cc.carm.plugin.intellij.quarkdown.book.BookSnapshot
+import cc.carm.plugin.intellij.quarkdown.book.SlideDeck
 import cc.carm.plugin.intellij.quarkdown.book.WordStats
 import cc.carm.plugin.intellij.quarkdown.lang.reference.QuarkdownReferenceLabelResolver.Kind
 import com.intellij.openapi.Disposable
@@ -49,6 +50,7 @@ internal class BookWindowFactory : ToolWindowFactory {
             ChecksTab(project, reports),
             ResourcesTab(project, reports),
             StatisticsTab(project),
+            SlidesTab(project),
         )
         val contents = toolWindow.contentManager
         for (tab in tabs) {
@@ -77,6 +79,7 @@ internal data class BookView(
     val chapters: List<BookPage>,
     val documents: List<BookPage>,
     val stats: WordStats,
+    val deck: SlideDeck?,
 ) {
     val main get() = selection?.main
     val graph get() = snapshot.graph
@@ -89,7 +92,8 @@ internal data class BookView(
             documents.forEach { it.outline }
             chapters.forEach { it.sections }
             val stats = chapters.fold(WordStats()) { sum, page -> sum + page.stats }
-            return BookView(snapshot, current, selection, chapters, documents, stats)
+            val deck = selection?.let { SlideDeck.create(snapshot.graph, it.main) }
+            return BookView(snapshot, current, selection, chapters, documents, stats, deck)
         }
     }
 }

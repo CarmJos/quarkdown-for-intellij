@@ -56,8 +56,10 @@ internal enum class PageField(val function: String, val parameter: String) {
  * fonts and independent margin positions belong to the author. Show the last global value
  * per field and apply only the edits the user actually made.
  */
-internal class PageSource(private val text: String) {
-    private val source = QuarkdownSource(text)
+internal class PageSource(private val source: QuarkdownSource) {
+    constructor(text: String) : this(QuarkdownSource(text))
+
+    private val text = source.text
     private val rules = mutableListOf<Rule>()
     private val owners = mutableMapOf<PageField, Rule>()
     private val blocked = mutableSetOf<PageField>()
