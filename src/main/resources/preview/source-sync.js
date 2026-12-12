@@ -78,6 +78,15 @@
                 const indices = slide && win.Reveal.getIndices?.(slide);
                 const horizontal = Math.max(indices?.h ?? 0, slideIndex);
                 win.Reveal.slide(horizontal, indices?.v ?? 0);
+                // At narrow widths Reveal switches to scroll view. Its slide() targets the
+                // start of a transition, which Chromium can snap back to the previous page.
+                // Snap to the page itself only for a one-to-one, horizontal deck.
+                if (win.Reveal.isScrollView?.() && !indices?.v) {
+                    const pages = doc.querySelectorAll(".slides .scroll-page");
+                    if (pages.length === doc.querySelectorAll(".slides section").length) {
+                        pages[horizontal]?.scrollIntoView({block: "start", behavior: "instant"});
+                    }
+                }
             } else if (attempts++ < 10) {
                 retry = setTimeout(jump, 180);
             }
