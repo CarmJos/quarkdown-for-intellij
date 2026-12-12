@@ -5,6 +5,7 @@ import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableEditorProvider
 import cc.carm.plugin.intellij.quarkdown.settings.QuarkdownPathDetector
 import cc.carm.plugin.intellij.quarkdown.settings.QuarkdownSettings
 import cc.carm.plugin.intellij.quarkdown.ui.floating.FloatingToolbarCustomizer
+import cc.carm.plugin.intellij.quarkdown.ui.math.FormulaPreviews
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
@@ -27,6 +28,7 @@ class QuarkdownStartupActivity : ProjectActivity {
         FloatingToolbarCustomizer.install()
         withContext(Dispatchers.EDT) {
             project.service<QuarkdownTableEditorProvider>().install()
+            project.service<FormulaPreviews>().install()
         }
 
         val settings = QuarkdownSettings.getInstance(project)

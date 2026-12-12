@@ -553,6 +553,12 @@
             <action id="Quarkdown.OpenBook" class="cc.carm.plugin.intellij.quarkdown.ui.book.OpenBookAction"/>
             <action id="Quarkdown.InsertReference" class="cc.carm.plugin.intellij.quarkdown.ui.book.InsertReferenceAction"/>
             <action id="Quarkdown.InsertCitation" class="cc.carm.plugin.intellij.quarkdown.ui.book.InsertCitationAction"/>
+            <group id="Quarkdown.MathView" popup="true" class="cc.carm.plugin.intellij.quarkdown.ui.math.MathViewGroup">
+                <action id="Quarkdown.InlineMath" class="cc.carm.plugin.intellij.quarkdown.ui.math.InlineMathAction"/>
+                <action id="Quarkdown.HoverMath" class="cc.carm.plugin.intellij.quarkdown.ui.math.HoverMathAction"/>
+                <separator/>
+                <action id="Quarkdown.CopyTeX" class="cc.carm.plugin.intellij.quarkdown.ui.math.CopyFormulaAction"/>
+            </group>
             <action id="Quarkdown.WritingFocus" class="cc.carm.plugin.intellij.quarkdown.ui.focus.WritingFocusAction"/>
             <action id="Quarkdown.PageSetup" class="cc.carm.plugin.intellij.quarkdown.project.PageSetupAction"/>
             <action id="Quarkdown.NewBuildProfile" class="cc.carm.plugin.intellij.quarkdown.lang.preview.NewBuildProfileAction"/>
