@@ -19,6 +19,7 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -38,6 +39,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+
+/** VFS preserves CRLF (and mixed endings). PSI and editor offsets always use LF. */
+internal fun storedSource(file: VirtualFile): String = StringUtil.convertLineSeparators(VfsUtilCore.loadText(file))
 
 internal data class BibFile(
     val file: VirtualFile,
@@ -217,7 +221,7 @@ internal class BookService(private val project: Project, private val scope: Coro
                         if (old != null && old.file == file && old.stamp == stamp && old.fromEditor == (document != null)) {
                             return@readAction old to null
                         }
-                        BibFile(file, stamp, document != null, emptyList()) to (document?.text ?: VfsUtilCore.loadText(file))
+                        BibFile(file, stamp, document != null, emptyList()) to (document?.text ?: storedSource(file))
                     }
                 } catch (e: IOException) {
                     Logger.getInstance(BookService::class.java).debug("Cannot read bibliography $path", e)
@@ -244,7 +248,7 @@ internal class BookService(private val project: Project, private val scope: Coro
                     reused = old
                     return@readAction null
                 }
-                val text = document?.text ?: VfsUtilCore.loadText(file)
+                val text = document?.text ?: storedSource(file)
                 if (text.length > limit) return@readAction null
                 Triple(stamp, document != null, text)
             }
