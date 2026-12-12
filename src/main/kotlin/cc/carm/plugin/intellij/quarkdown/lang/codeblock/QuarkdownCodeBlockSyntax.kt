@@ -167,11 +167,12 @@ object QuarkdownCodeBlockSyntax {
      * Used to exclude raw code from constructs that must not be interpreted inside code
      * blocks (e.g. equation delimiters).
      */
-    fun findFenceRanges(text: CharSequence): List<IntRange> {
+    fun findFenceRanges(text: CharSequence, includeUnclosed: Boolean = false): List<IntRange> {
         val ranges = mutableListOf<IntRange>()
         var i = 0
         var fenceStart = -1
         var fenceChar = '`'
+        var fenceLength = 0
         while (i < text.length) {
             val atLineStart = i == 0 || text[i - 1] == '\n'
             if (atLineStart) {
@@ -188,10 +189,11 @@ object QuarkdownCodeBlockSyntax {
                         if (count >= 3) {
                             fenceStart = i
                             fenceChar = c
+                            fenceLength = count
                         }
                     } else if (c == fenceChar) {
                         val count = countFence(text, contentPos, c)
-                        if (count >= 3) {
+                        if (count >= fenceLength) {
                             var lineEnd = contentPos + count
                             while (lineEnd < text.length && text[lineEnd] != '\n') lineEnd++
                             if (lineEnd < text.length) lineEnd++ // include the newline
@@ -203,6 +205,7 @@ object QuarkdownCodeBlockSyntax {
             }
             i++
         }
+        if (includeUnclosed && fenceStart >= 0) ranges.add(fenceStart until text.length)
         return ranges
     }
 }

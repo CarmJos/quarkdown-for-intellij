@@ -1,6 +1,6 @@
 package cc.carm.plugin.intellij.quarkdown.lang.lsp
 
-import cc.carm.plugin.intellij.quarkdown.lang.function.QuarkdownCallParser
+import cc.carm.plugin.intellij.quarkdown.lang.QuarkdownSource
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -118,7 +118,8 @@ class QuarkdownLspFunctionSignatureCache(private val project: Project) {
             }
             try {
                 val sig = try {
-                    fetchSignature(server, fileUri, text, name)
+                    val offset = QuarkdownSource(text).calls.firstOrNull { it.name == name }?.nameStart
+                    offset?.let { fetchSignature(server, fileUri, text, it) }
                 } catch (e: Exception) {
                     logger.debug("Failed to fetch signature for '$name': ${e.message}")
                     null
@@ -159,10 +160,14 @@ class QuarkdownLspFunctionSignatureCache(private val project: Project) {
             if (project.isDisposed) return@executeOnPooledThread
             val server = currentServer() ?: return@executeOnPooledThread
             var updated = false
+            val positions = mutableMapOf<String, Int>()
+            for (call in QuarkdownSource(text).calls) positions.putIfAbsent(call.name, call.nameStart)
             for (name in missing) {
-                if (!inFlight.add(name)) continue
+                if (project.isDisposed) return@executeOnPooledThread
+                val offset = positions[name] ?: continue
+                if (signatures.containsKey(name) || !inFlight.add(name)) continue
                 try {
-                    fetchSignature(server, fileUri, text, name)?.let { sig ->
+                    fetchSignature(server, fileUri, text, offset)?.let { sig ->
                         if (sig.parameterNames.isNotEmpty()) {
                             signatures[name] = sig
                             versionCounter.incrementAndGet()
@@ -202,16 +207,14 @@ class QuarkdownLspFunctionSignatureCache(private val project: Project) {
         server: org.eclipse.lsp4j.services.LanguageServer,
         fileUri: TextDocumentIdentifier,
         text: String,
-        name: String
+        offset: Int
     ): QuarkdownFunctionSignature? {
-        // Hover at the first occurrence of the function call name in the document.
-        val offset = findNameOffset(text, name) ?: return null
         val position = offsetToPosition(text, offset)
         val hover = try {
             server.textDocumentService.hover(HoverParams(fileUri, position))
                 .get(REQUEST_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } catch (e: Exception) {
-            logger.debug("Hover request failed for '$name': ${e.message}")
+            logger.debug("Hover request failed at $offset: ${e.message}")
             null
         } ?: return null
 
@@ -219,17 +222,6 @@ class QuarkdownLspFunctionSignatureCache(private val project: Project) {
         // quarkdown-lsp always returns MarkupContent ({kind: "markdown", value: ...}).
         val markdown = contents?.right?.value ?: return null
         return parseFunctionSignature(markdown)
-    }
-
-    private fun findNameOffset(text: String, name: String): Int? {
-        val lowered = name.lowercase()
-        // Only consider actual function-call start positions (`.name`), so a `.name`
-        // appearing in prose doesn't produce a spurious hover position.
-        for (dotStart in QuarkdownCallParser.findAllCallStarts(text)) {
-            val call = QuarkdownCallParser.parseCall(text, dotStart) ?: continue
-            if (call.name == lowered) return call.nameStart
-        }
-        return null
     }
 
     private fun offsetToPosition(text: String, offset: Int): Position {

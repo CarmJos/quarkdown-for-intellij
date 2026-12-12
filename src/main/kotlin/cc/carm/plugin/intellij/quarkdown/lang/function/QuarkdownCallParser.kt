@@ -89,7 +89,8 @@ object QuarkdownCallParser {
      * `.pageformat` when a new `.` was typed below it).
      */
     fun findCallStart(text: String, offset: Int): Int {
-        val pos = offset.coerceIn(0, text.length - 1)
+        if (text.isEmpty() || offset < 0) return -1
+        val pos = offset.coerceAtMost(text.lastIndex)
 
         // Walk backwards across `\`-continued lines to find the first line of the
         // current logical statement. The caret must be within this statement.
@@ -320,8 +321,12 @@ object QuarkdownCallParser {
         if (!chained) return null
         val prevStart = findCallStart(text, start - 1)
         if (prevStart < 0) return null
-        val prevCall = parseCall(text, prevStart)
-        return if (prevCall != null && prevCall.end == start) prevCall.name else null
+        // Only the immediate predecessor matters. Recursing here would re-parse every
+        // earlier segment for each chain step and overflow the stack on a long chain.
+        val nameStart = prevStart + if (text[prevStart] == ':') 2 else 1
+        val match = functionNameRegex.matchAt(text, nameStart) ?: return null
+        val (_, end) = parseArguments(text, match.range.last + 1)
+        return match.value.lowercase().takeIf { end == start }
     }
 
     /**

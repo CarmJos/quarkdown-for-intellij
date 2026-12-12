@@ -3,6 +3,7 @@ package cc.carm.plugin.intellij.quarkdown.lang.inlay
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
 import cc.carm.plugin.intellij.quarkdown.lang.function.QuarkdownCallParser
 import cc.carm.plugin.intellij.quarkdown.lang.lsp.QuarkdownLspFunctionSignatureCache
+import cc.carm.plugin.intellij.quarkdown.lang.quarkdownSource
 import com.intellij.codeInsight.hints.declarative.HintColorKind
 import com.intellij.codeInsight.hints.declarative.HintFormat
 import com.intellij.codeInsight.hints.declarative.InlayHintsCollector
@@ -29,10 +30,7 @@ class QuarkdownParameterNameInlayProvider : InlayHintsProvider {
         private val hintFormat = HintFormat.default.withColorKind(HintColorKind.Parameter)
 
         override fun collectHintsForFile(file: PsiFile, sink: InlayTreeSink) {
-            val text = file.text
-            val calls = QuarkdownCallParser.findAllCallStarts(text)
-                .mapNotNull { QuarkdownCallParser.parseCall(text, it) }
-                .filter { it.args.isNotEmpty() }
+            val calls = file.viewProvider.document?.quarkdownSource()?.calls ?: return
             if (calls.isEmpty()) return
 
             val project = file.project
@@ -48,7 +46,7 @@ class QuarkdownParameterNameInlayProvider : InlayHintsProvider {
                     }
                 }
             }
-            cache.requestSignatures(calls.mapTo(mutableSetOf()) { it.name }, file)
+            cache.requestSignatures(calls.filter { it.args.isNotEmpty() }.mapTo(mutableSetOf()) { it.name }, file)
 
             for (call in calls) {
                 val parameterNames = cache.getParameterNames(call.name) ?: continue

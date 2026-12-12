@@ -1,5 +1,6 @@
 package cc.carm.plugin.intellij.quarkdown.lang.inlay
 
+import cc.carm.plugin.intellij.quarkdown.disableFixtureServer
 import cc.carm.plugin.intellij.quarkdown.lang.function.QuarkdownCallParser
 import cc.carm.plugin.intellij.quarkdown.lang.lsp.QuarkdownLspFunctionSignatureCache
 import com.intellij.codeInsight.hints.declarative.DeclarativeInlayHintsSettings
@@ -13,6 +14,7 @@ class QuarkdownParameterNameInlayProviderTest : DeclarativeInlayHintsProviderTes
 
     override fun setUp() {
         super.setUp()
+        disableFixtureServer(project, testRootDisposable)
         cache.seedSignature("multiply", listOf("a", "by"))
         cache.seedSignature("docauthor", listOf("author"))
         cache.seedSignature("pageformat", listOf("side", "pages", "size", "orientation", "width", "height", "margin"))
@@ -32,6 +34,11 @@ class QuarkdownParameterNameInlayProviderTest : DeclarativeInlayHintsProviderTes
 
     fun `test named args skip positional slots`() {
         doTestProvider("c.qd", ".multiply by:{3} /*<# a: #>*/{6}", provider)
+    }
+
+    fun `test provider annotates chained arguments and ignores code examples`() {
+        cache.seedSignature("sum", listOf("a", "b"))
+        doTestProvider("c.qd", "`.multiply {3} {4}`\n.sum /*<# a: #>*/{2} /*<# b: #>*/{3}::multiply /*<# by: #>*/{4}", provider)
     }
 
     fun `test chained value reserves the first parameter`() {
