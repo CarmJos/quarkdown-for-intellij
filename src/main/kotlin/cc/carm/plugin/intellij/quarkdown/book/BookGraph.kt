@@ -9,6 +9,7 @@ internal class BookPage(val path: String, val text: String) {
     val outline: List<BookElement> by lazy(LazyThreadSafetyMode.PUBLICATION) { BookOutline.scan(this) }
     val headings by lazy(LazyThreadSafetyMode.PUBLICATION) { outline.filter { it.level > 0 } }
     val stats by lazy(LazyThreadSafetyMode.PUBLICATION) { WordStats.count(this) }
+    val sections by lazy(LazyThreadSafetyMode.PUBLICATION) { WordStats.sections(this) }
     val name: String get() = path.substringAfterLast('/')
 }
 

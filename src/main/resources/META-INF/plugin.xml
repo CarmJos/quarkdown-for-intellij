@@ -1,6 +1,7 @@
 <idea-plugin>
     <id>cc.carm.plugin.quarkdown</id>
     <name>Quarkdown</name>
+    <resource-bundle>messages.QuarkdownBundle</resource-bundle>
     <vendor url="https://github.com/CarmJos">CarmJos</vendor>
     <description><![CDATA[
         <p><b>Quarkdown for IntelliJ</b> is an IntelliJ IDEA plugin that provides comprehensive support for <a href="https://github.com/iamgio/quarkdown">Quarkdown</a> language syntax with <code>.qd</code> files, enabling developers to write and edit Quarkdown documents with full IDE assistance.</p>
@@ -354,6 +355,12 @@
 
         <!-- Live preview tool window (JCEF) -->
         <toolWindow
+                id="Quarkdown Book"
+                anchor="left"
+                factoryClass="cc.carm.plugin.intellij.quarkdown.ui.book.BookWindowFactory"
+                icon="AllIcons.Toolwindows.Documentation"/>
+
+        <toolWindow
                 id="Quarkdown"
                 anchor="right"
                 factoryClass="cc.carm.plugin.intellij.quarkdown.ui.preview.QuarkdownPreviewToolWindowFactory"
@@ -529,6 +536,7 @@
         <group id="Quarkdown.Authoring" popup="true"
                class="cc.carm.plugin.intellij.quarkdown.book.AuthoringGroup">
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <action id="Quarkdown.OpenBook" class="cc.carm.plugin.intellij.quarkdown.ui.book.OpenBookAction"/>
             <group id="Quarkdown.MainDocument" popup="true"
                    class="cc.carm.plugin.intellij.quarkdown.book.MainDocumentGroup">
                 <action id="Quarkdown.SetMainDocument" class="cc.carm.plugin.intellij.quarkdown.book.SetMainDocumentAction"/>
