@@ -43,8 +43,11 @@ internal const val BOOK_WINDOW = "Quarkdown Book"
 
 internal class BookWindowFactory : ToolWindowFactory {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
+        val reports = BookReportReader(project)
         val tabs = listOf<BookTab>(
             OutlineTab(project),
+            ChecksTab(project, reports),
+            ResourcesTab(project, reports),
             StatisticsTab(project),
         )
         val contents = toolWindow.contentManager
