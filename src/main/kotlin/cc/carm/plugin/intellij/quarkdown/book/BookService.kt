@@ -114,11 +114,15 @@ internal class BookService(private val project: Project, private val scope: Coro
                         old !== page && old?.links != page.links
                     }
                 snapshots.value = BookSnapshot(graph, files, preferredPath(), settings.followMainDocument, revision, bibs)
-                if (refreshCitations) withContext(Dispatchers.EDT) {
-                    for (file in FileEditorManager.getInstance(project).openFiles) {
-                        if (file.path in files) PsiManager.getInstance(project).findFile(file)?.let {
-                            refreshHighlighting(it, "quarkdown bibliography changed")
-                        }
+                if (refreshCitations) {
+                    val open = withContext(Dispatchers.EDT) { FileEditorManager.getInstance(project).openFiles }
+                    for (file in open) {
+                        val page = graph.pages[file.path] ?: continue
+                        if (page.citations.isEmpty()) continue
+                        val psi = readAction {
+                            if (file.isValid) PsiManager.getInstance(project).findFile(file) else null
+                        } ?: continue
+                        withContext(Dispatchers.EDT) { refreshHighlighting(psi, "quarkdown bibliography changed") }
                     }
                 }
             }
@@ -255,7 +259,8 @@ internal class BookService(private val project: Project, private val scope: Coro
     companion object {
         private const val MAX_PAGE_CHARS = 4_000_000
         private const val MAX_TOTAL_CHARS = 32_000_000
-        private val watched = setOf("qd", "md", "bib", "css", "png", "jpg", "svg", "webp", "woff", "ttf")
+        private val watched = setOf("qd", "md", "bib", "json", "yml", "yaml", "ris", "css", "csv", "tsv",
+            "png", "jpg", "jpeg", "bmp", "svg", "gif", "avif", "webp") + DocumentLinks.fontExtensions
         fun get(project: Project): BookService = project.service()
     }
 }
