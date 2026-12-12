@@ -96,13 +96,14 @@ class QuarkdownLspFunctionSignatureCache(private val project: Project) {
 
         val virtualFile = file.virtualFile
         if (virtualFile == null || !virtualFile.isValid) return
-        val server = currentServer() ?: return
 
         val fileUri = try { TextDocumentIdentifier(LSPIJUtils.toUriAsString(virtualFile)) } catch (e: Exception) { null }
         if (fileUri == null) return
         val text = file.text.takeIf { it.isNotEmpty() } ?: return
 
         ApplicationManager.getApplication().executeOnPooledThread {
+            if (project.isDisposed) return@executeOnPooledThread
+            val server = currentServer() ?: return@executeOnPooledThread
             if (!inFlight.add(name)) {
                 // Already being fetched by requestSignatures; wait for the modification
                 // counter to bump, then serve from the cache.
@@ -148,13 +149,15 @@ class QuarkdownLspFunctionSignatureCache(private val project: Project) {
         val missing = names.map { it.trim().lowercase() }.filter { it.isNotEmpty() && !signatures.containsKey(it) }
         if (missing.isEmpty()) return
 
-        val server = currentServer() ?: return
         val fileUri = try { TextDocumentIdentifier(LSPIJUtils.toUriAsString(virtualFile)) } catch (e: Exception) { null }
         if (fileUri == null) return
 
         val text = file.text.takeIf { it.isNotEmpty() } ?: return
 
         ApplicationManager.getApplication().executeOnPooledThread {
+            // Server startup can block for seconds. Never wait for it in a highlighting read action.
+            if (project.isDisposed) return@executeOnPooledThread
+            val server = currentServer() ?: return@executeOnPooledThread
             var updated = false
             for (name in missing) {
                 if (!inFlight.add(name)) continue

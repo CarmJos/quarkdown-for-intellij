@@ -80,8 +80,6 @@ class ImageDialog(
     /** Pre-populate from an existing image syntax line. Preserves indent. */
     fun parseExistingLine(line: String) {
         originalLine = line
-        val indentLen = line.indexOfFirst { it != ' ' }
-        val prefix = if (indentLen > 0) line.substring(0, indentLen) else ""
         val content = line.trim()
 
         // ![(100%)][id](path "label") or !(100%)[id](path "label")
@@ -204,12 +202,14 @@ class ImageDialog(
         )
         row++
 
-        percentPanel = buildPercentPanel()
-        fixedSizePanel = buildFixedSizePanel()
-        fixedSizePanel?.isVisible = false
+        val percentage = buildPercentPanel()
+        percentPanel = percentage
+        val fixedSize = buildFixedSizePanel()
+        fixedSizePanel = fixedSize
+        fixedSize.isVisible = false
 
         panel.add(
-            percentPanel, GridConstraints(
+            percentage, GridConstraints(
                 row, 0, 1, 2,
                 GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
                 GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED,
@@ -217,7 +217,7 @@ class ImageDialog(
             )
         )
         panel.add(
-            fixedSizePanel, GridConstraints(
+            fixedSize, GridConstraints(
                 row, 0, 1, 2,
                 GridConstraints.ANCHOR_WEST, GridConstraints.FILL_HORIZONTAL,
                 GridConstraints.SIZEPOLICY_WANT_GROW, GridConstraints.SIZEPOLICY_FIXED,

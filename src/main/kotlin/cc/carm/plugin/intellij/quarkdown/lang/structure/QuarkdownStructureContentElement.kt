@@ -15,6 +15,7 @@ import com.intellij.openapi.util.TextRange
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.impl.FakePsiElement
+import com.intellij.util.OpenSourceUtil
 import javax.swing.Icon
 
 /**
@@ -60,9 +61,8 @@ class QuarkdownStructureContentElement(
     override fun canNavigateToSource(): Boolean = true
 
     override fun navigate(requestFocus: Boolean) {
-        PsiNavigationSupport.getInstance()
-            .getDescriptor(getValue())
-            ?.navigate(requestFocus)
+        val descriptor = PsiNavigationSupport.getInstance().getDescriptor(getValue()) ?: return
+        OpenSourceUtil.navigate(requestFocus, descriptor)
     }
 }
 

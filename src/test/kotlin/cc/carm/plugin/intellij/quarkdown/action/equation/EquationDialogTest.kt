@@ -106,17 +106,15 @@ class EquationDialogTest : BasePlatformTestCase() {
 
     fun `test disposing the dialog disposes the preview view`() {
         val dialog = EquationDialog(project, "", null)
-        val view = dialog.previewViewForTest()
-        assertFalse("the view must be alive while its dialog is", Disposer.isDisposed(view))
-
-        dialog.disposeForTest()
-
-        // The view owns the embedded browser and the loopback asset server, and registering them
-        // puts the view itself into the Disposer tree: if it is not disposed through the Disposer it
-        // stays a child of ROOT_DISPOSABLE and the IDE reports a memory leak when it exits.
+        val viewDisposal = Disposer.newCheckedDisposable(dialog.previewViewForTest())
+        try {
+            assertFalse("the view must be alive while its dialog is", viewDisposal.isDisposed)
+        } finally {
+            dialog.disposeForTest()
+        }
         assertTrue(
             "the preview view must be disposed together with the dialog",
-            Disposer.isDisposed(view),
+            viewDisposal.isDisposed,
         )
     }
 
@@ -139,4 +137,3 @@ class EquationDialogTest : BasePlatformTestCase() {
         }
     }
 }
-

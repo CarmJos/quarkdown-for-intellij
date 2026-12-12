@@ -11,7 +11,6 @@ import com.intellij.openapi.editor.event.DocumentEvent as EditorDocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener as EditorDocumentListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.DocumentAdapter
 import com.intellij.ui.EditorTextField
@@ -152,7 +151,7 @@ class EquationDialog(
         // id field is a plain text field and keeps the Swing one.
         contentDocument.addDocumentListener(object : EditorDocumentListener {
             override fun documentChanged(event: EditorDocumentEvent) = updatePreview()
-        })
+        }, disposable)
         idField.document.addDocumentListener(object : DocumentAdapter() {
             override fun textChanged(e: DocumentEvent) = updatePreview()
         })
@@ -253,13 +252,6 @@ class EquationDialog(
         return rootPanel
     }
 
-    override fun dispose() {
-        // The view is a child of the dialog's disposable, so the platform disposes it (and the
-        // embedded browser it owns) first; this covers the paths that dispose the dialog directly.
-        Disposer.dispose(previewView)
-        super.dispose()
-    }
-
     // ------------------------------------------------------------------
     // Test helpers
     // ------------------------------------------------------------------
@@ -296,7 +288,7 @@ class EquationDialog(
     internal fun previewViewForTest(): QuarkdownLatexPreviewView = previewView
 
     /** Releases the dialog's resources without showing it, for tests. */
-    internal fun disposeForTest() = dispose()
+    internal fun disposeForTest() = disposeIfNeeded()
 
     private enum class FormChoice(private val labelKey: String) {
         DOLLAR("quarkdown.dialog.equation.form.dollar"),

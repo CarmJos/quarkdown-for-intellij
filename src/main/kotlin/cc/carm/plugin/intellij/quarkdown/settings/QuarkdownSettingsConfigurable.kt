@@ -4,8 +4,11 @@ import cc.carm.plugin.intellij.quarkdown.QuarkdownBundle
 import cc.carm.plugin.intellij.quarkdown.lang.lsp.QuarkdownLspServerManager
 import cc.carm.plugin.intellij.quarkdown.lang.preview.QuarkdownCli
 import cc.carm.plugin.intellij.quarkdown.lang.preview.QuarkdownPreviewService
+import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableEditorProvider
 import com.intellij.icons.AllIcons
 import com.intellij.ide.BrowserUtil
+import com.intellij.openapi.components.service
+import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.options.BoundSearchableConfigurable
 import com.intellij.openapi.progress.ProgressManager
@@ -59,6 +62,7 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
         // Preview-mode toggles (auto-open browser / disable built-in preview) must reach the
         // preview panel immediately, without waiting for a server state change.
         QuarkdownPreviewService.getInstance(project).notifySettingsChanged()
+        project.service<QuarkdownTableEditorProvider>().refreshSettings()
     }
 
     private var checkButton: JButton? = null
@@ -67,14 +71,14 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
     private var installButton: JButton? = null
     private var latestVersionLabel: JLabel? = null
 
+    private fun Row.pathField(descriptor: FileChooserDescriptor) =
+        cell(TextFieldWithBrowseButton().apply { addBrowseFolderListener(project, descriptor) })
+
     override fun createPanel(): DialogPanel {
         return panel {
             group(QuarkdownBundle.message("quarkdown.settings.installation")) {
                 row(QuarkdownBundle.message("quarkdown.settings.installation.path")) {
-                    textFieldWithBrowseButton(
-                        project = project,
-                        fileChooserDescriptor = FileChooserDescriptorFactory.createSingleFolderDescriptor()
-                    )
+                    pathField(FileChooserDescriptorFactory.createSingleFolderDescriptor())
                         .bindText(
                             { settings.state.quarkdownPath.orEmpty() },
                             { settings.state.quarkdownPath = it }
@@ -83,7 +87,7 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
                         .applyToComponent {
                             homeField = this
                             textField.columns = 40
-                            if (text.isNullOrEmpty()) {
+                            if (text.isEmpty()) {
                                 val detected = QuarkdownPathDetector.detect()
                                 if (detected != null) {
                                     (textField as? JBTextField)?.emptyText?.text =
@@ -136,6 +140,12 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
 
             refreshInstallState()
 
+            group(QuarkdownBundle.message("quarkdown.settings.editor")) {
+                row {
+                    checkBox(QuarkdownBundle.message("quarkdown.settings.editor.table.handles"))
+                        .bindSelected(settings.state::showTableHandles)
+                }
+            }
             group(QuarkdownBundle.message("quarkdown.settings.compile")) {
                 row(QuarkdownBundle.message("quarkdown.settings.compile.cli.args")) {
                     textField()
@@ -147,10 +157,7 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
                         .comment(QuarkdownBundle.message("quarkdown.settings.compile.cli.args.comment"))
                 }
                 row(QuarkdownBundle.message("quarkdown.settings.compile.output.dir")) {
-                    textFieldWithBrowseButton(
-                        project = project,
-                        fileChooserDescriptor = FileChooserDescriptorFactory.createSingleFolderDescriptor()
-                    )
+                    pathField(FileChooserDescriptorFactory.createSingleFolderDescriptor())
                         .bindText(
                             { settings.state.outputDirectory.orEmpty() },
                             { settings.state.outputDirectory = it }
@@ -170,10 +177,7 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
                         .comment(QuarkdownBundle.message("quarkdown.settings.preview.cli.args.comment"))
                 }
                 row(QuarkdownBundle.message("quarkdown.settings.preview.browser")) {
-                    textFieldWithBrowseButton(
-                        project = project,
-                        fileChooserDescriptor = FileChooserDescriptorFactory.createSingleFileOrExecutableAppDescriptor()
-                    )
+                    pathField(FileChooserDescriptorFactory.createSingleFileOrExecutableAppDescriptor())
                         .bindText(
                             { settings.state.previewBrowser.orEmpty() },
                             { settings.state.previewBrowser = it }

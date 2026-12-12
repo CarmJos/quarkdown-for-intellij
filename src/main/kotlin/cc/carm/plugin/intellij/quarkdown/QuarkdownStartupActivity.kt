@@ -2,14 +2,19 @@ package cc.carm.plugin.intellij.quarkdown
 
 import cc.carm.plugin.intellij.quarkdown.action.image.ImagePasteHandler
 import cc.carm.plugin.intellij.quarkdown.lang.lsp.QuarkdownLspServerManager
+import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableEditorProvider
 import cc.carm.plugin.intellij.quarkdown.settings.QuarkdownPathDetector
 import cc.carm.plugin.intellij.quarkdown.settings.QuarkdownSettings
 import cc.carm.plugin.intellij.quarkdown.ui.floating.FloatingToolbarCustomizer
 import com.intellij.openapi.actionSystem.IdeActions
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.components.service
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.actionSystem.EditorActionManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 
 class QuarkdownStartupActivity : ProjectActivity {
@@ -28,6 +33,9 @@ class QuarkdownStartupActivity : ProjectActivity {
         // Install the floating formatting toolbar via the public EditorFactoryListener API
         // (replaces the internal TextEditorCustomizer extension point).
         FloatingToolbarCustomizer.install()
+        withContext(Dispatchers.EDT) {
+            project.service<QuarkdownTableEditorProvider>().install()
+        }
 
         installPasteHandlerIfNeeded()
 

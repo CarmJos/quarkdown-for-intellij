@@ -3,8 +3,8 @@ package cc.carm.plugin.intellij.quarkdown.statusbar
 import cc.carm.plugin.intellij.quarkdown.QuarkdownBundle
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
 import cc.carm.plugin.intellij.quarkdown.statusbar.QuarkdownStatsParser.Stats
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.editor.Document
-import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
@@ -54,13 +54,8 @@ class QuarkdownStatsWidget(project: Project) : EditorBasedWidget(project) {
     private var cachedModCount = -1L
     private var cachedStats = Stats(0, 0)
 
-    private var listenedEditor: Editor? = null
-
-    // Documents the [documentListener] is currently attached to. The listener lifecycle is
-    // managed manually (plain addDocumentListener, no parent disposable) so switching editors
-    // or disposing the widget never removes the listener twice - a double removal makes
-    // DocumentImpl log "Can't remove document listener".
-    private val attachedDocuments = mutableSetOf<Document>()
+    private var listenedDocument: Document? = null
+    private var documentListenerDisposable: Disposable? = null
 
     private val documentListener = object : DocumentListener {
         override fun documentChanged(event: DocumentEvent) {
@@ -126,30 +121,21 @@ class QuarkdownStatsWidget(project: Project) : EditorBasedWidget(project) {
     }
 
     private fun reattachDocumentListener() {
-        val editor = getEditor()
-        if (editor === listenedEditor) return
-        removeListenerFromAllDocuments()
-        listenedEditor = editor
-        editor?.takeIf { !it.isDisposed }?.let { e ->
-            e.document.addDocumentListener(documentListener)
-            attachedDocuments.add(e.document)
-        }
-    }
+        val document = getEditor()?.takeUnless { it.isDisposed }?.document
+        if (document === listenedDocument) return
 
-    private fun removeListenerFromAllDocuments() {
-        for (document in attachedDocuments) {
-            try {
-                document.removeDocumentListener(documentListener)
-            } catch (_: Throwable) {
-                // The document was disposed in the meantime, which already dropped its listeners.
-            }
+        documentListenerDisposable?.let(Disposer::dispose)
+        listenedDocument = document
+        documentListenerDisposable = document?.let {
+            val parent = Disposer.newDisposable(this)
+            it.addDocumentListener(documentListener, parent)
+            parent
         }
-        attachedDocuments.clear()
     }
 
     override fun dispose() {
-        removeListenerFromAllDocuments()
-        listenedEditor = null
+        documentListenerDisposable = null
+        listenedDocument = null
         super.dispose()
     }
 }

@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+- `fix(compatibility)` Use stable IntelliJ APIs for parameter hints, table controls, preview file selection and navigation.
+    - Parameter hints now use the IDE's declarative inlay settings. If you previously disabled these hints, you may need to turn them off again under **Editor → Inlay Hints**.
+    - To hide the table controls, clear **Show row and column handles for tables** in the Quarkdown settings.
+- `fix(editor)` Keep table controls in sync after edits and release document listeners when switching files or closing the equation dialog.
+    - Double-clicking a column handle selects each row even when the table omits the outer pipes or another column was previously selected.
+
 ## [1.3.2] - 2026-09-15
 
 - `feat(fold)` `.ref` previews follow the IDE language

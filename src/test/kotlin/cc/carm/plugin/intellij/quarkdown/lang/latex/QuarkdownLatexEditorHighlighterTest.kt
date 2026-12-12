@@ -17,7 +17,6 @@ class QuarkdownLatexEditorHighlighterTest : BasePlatformTestCase() {
     fun `test the TeX file type is highlighted with the shared tokenizer`() {
         val highlighter = EditorHighlighterFactory.getInstance()
             .createEditorHighlighter(project, QuarkdownLatexFileType.INSTANCE)
-            ?: error("the platform must build an editor highlighter for the TeX file type")
         highlighter.setText("\\frac{a}")
 
         val types = mutableListOf<IElementType>()

@@ -2,106 +2,78 @@ package cc.carm.plugin.intellij.quarkdown.lang.inlay
 
 import cc.carm.plugin.intellij.quarkdown.lang.function.QuarkdownCallParser
 import cc.carm.plugin.intellij.quarkdown.lang.lsp.QuarkdownLspFunctionSignatureCache
-import com.intellij.codeInsight.hints.InlayHintsSink
-import com.intellij.codeInsight.hints.presentation.PresentationFactory
-import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.codeInsight.hints.declarative.DeclarativeInlayHintsSettings
+import com.intellij.openapi.application.WriteAction
+import com.intellij.testFramework.utils.inlays.declarative.DeclarativeInlayHintsProviderTestCase
 
-/**
- * Verifies parameter-name inlay hints are produced for positional arguments using
- * function signatures seeded from the LSP cache (the LSP fetch path is covered by
- * QuarkdownLspServerIntegrationTest).
- */
-class QuarkdownParameterNameInlayProviderTest : BasePlatformTestCase() {
+class QuarkdownParameterNameInlayProviderTest : DeclarativeInlayHintsProviderTestCase() {
+
+    private val provider = QuarkdownParameterNameInlayProvider()
+    private val cache get() = QuarkdownLspFunctionSignatureCache.getInstance(project)
 
     override fun setUp() {
         super.setUp()
-        val cache = QuarkdownLspFunctionSignatureCache.getInstance(project)
         cache.seedSignature("multiply", listOf("a", "by"))
         cache.seedSignature("docauthor", listOf("author"))
         cache.seedSignature("pageformat", listOf("side", "pages", "size", "orientation", "width", "height", "margin"))
-        cache.seedSignature("row", listOf("alignment", "cross", "gap", "body"))
-        cache.seedSignature("pagemargin", listOf("position", "content"))
-    }
-
-    /** Collects inlay hint offsets by driving the provider's collector directly. */
-    private fun collectHintOffsets(text: String): List<Int> {
-        val psiFile = myFixture.configureByText("c.qd", text)
-        val collector = QuarkdownParameterNameInlayProvider.Collector(myFixture.editor)
-        val sink = RecordingSink()
-        collector.processFile(psiFile, sink)
-        return sink.offsets
     }
 
     fun `test positional args get parameter name inlays`() {
-        // `.multiply {6} by:{3}` → `a:` before `{6}` (offset of the `{` after `.multiply `).
-        val offsets = collectHintOffsets(".multiply {6} by:{3}\n")
-        val expectedBrace = ".multiply ".length // index of `{`
-        assertTrue("expected an inlay at $expectedBrace, got offsets: $offsets", offsets.contains(expectedBrace))
-        // Named arg `by:{3}` must NOT get an inlay.
-        assertTrue("named arg must not get an inlay, got offsets: $offsets", offsets.size == 1)
+        doTestProvider("c.qd", ".multiply /*<# a: #>*/{6} by:{3}", provider)
     }
 
     fun `test docauthor positional arg gets author inlay`() {
-        val offsets = collectHintOffsets(".docauthor {CarmJos}\n")
-        val expectedBrace = ".docauthor ".length
-        assertTrue("expected an inlay at $expectedBrace, got offsets: $offsets", offsets.contains(expectedBrace))
+        doTestProvider("c.qd", ".docauthor /*<# author: #>*/{CarmJos}", provider)
     }
 
     fun `test first positional arg maps to first parameter`() {
-        // `.pageformat {a4}` → `side:` before `{a4}`.
-        val offsets = collectHintOffsets(".pageformat {a4}\n")
-        val expectedBrace = ".pageformat ".length
-        assertTrue("expected an inlay at $expectedBrace, got offsets: $offsets", offsets.contains(expectedBrace))
+        doTestProvider("c.qd", ".pageformat /*<# side: #>*/{a4}", provider)
     }
 
     fun `test named args skip positional slots`() {
-        // `.multiply by:{3} {6}` — the positional `{6}` maps to `a` (named `by` does not
-        // consume slot 0). Only the positional arg gets an inlay.
-        val offsets = collectHintOffsets(".multiply by:{3} {6}\n")
-        val expectedBrace = ".multiply by:{3} ".length // index of `{` before `6`
-        assertTrue("expected an inlay at $expectedBrace, got offsets: $offsets", offsets.contains(expectedBrace))
-        assertTrue("only the positional arg should get an inlay, got offsets: $offsets", offsets.size == 1)
+        doTestProvider("c.qd", ".multiply by:{3} /*<# a: #>*/{6}", provider)
     }
 
-    /** Simple InlayHintsSink that records the offsets of added inline hints. */
-    private class RecordingSink : InlayHintsSink {
-        val offsets = mutableListOf<Int>()
-
-        override fun addInlineElement(
-            offset: Int,
-            relatesToPrecedingText: Boolean,
-            presentation: com.intellij.codeInsight.hints.presentation.InlayPresentation,
-            update: Boolean
-        ) {
-            offsets.add(offset)
+    fun `test chained value reserves the first parameter`() {
+        val prefix = ".sum {10} {5}::multiply "
+        val call = checkNotNull(QuarkdownCallParser.parseCall("${prefix}{2}", prefix.indexOf("::")))
+        val hints = buildList {
+            forEachArgumentHint(call, listOf("a", "by")) { offset, name -> add(offset to name) }
         }
+        assertEquals(listOf(prefix.length to "by"), hints)
+    }
 
-        override fun addBlockElement(
-            offset: Int,
-            relatesToPrecedingText: Boolean,
-            showAbove: Boolean,
-            priority: Int,
-            presentation: com.intellij.codeInsight.hints.presentation.InlayPresentation
-        ) {
-            offsets.add(offset)
-        }
+    fun `test editor refreshes hints after the signature changes and honors the IDE setting`() {
+        val source = ".multiply {6} by:{3}"
+        myFixture.configureByText("c.qd", source)
+        val providerId = "quarkdown.parameter.name.hints"
+        val settings = DeclarativeInlayHintsSettings.getInstance()
+        val originalEnabled = settings.isProviderEnabled(providerId)
+        val inlayModel = myFixture.editor.inlayModel
 
-        override fun addInlineElement(
-            offset: Int,
-            presentation: com.intellij.codeInsight.hints.presentation.RootInlayPresentation<*>,
-            constraints: com.intellij.codeInsight.hints.HorizontalConstraints?
-        ) {
-            offsets.add(offset)
-        }
+        try {
+            WriteAction.run<RuntimeException> { settings.setProviderEnabled(providerId, true) }
+            cache.seedSignature("multiply", emptyList())
+            myFixture.doHighlighting()
+            assertEmpty(inlayModel.getInlineElementsInRange(0, source.length))
 
-        override fun addBlockElement(
-            logicalLine: Int,
-            showAbove: Boolean,
-            presentation: com.intellij.codeInsight.hints.presentation.RootInlayPresentation<*>,
-            constraints: com.intellij.codeInsight.hints.BlockConstraints?
-        ) {
-            offsets.add(logicalLine)
+            cache.seedSignature("multiply", listOf("a", "by"))
+            checkNotNull(cache.onSignaturesUpdated).invoke()
+            myFixture.doHighlighting()
+            assertEquals(listOf(source.indexOf('{')), inlayModel.getInlineElementsInRange(0, source.length).map { it.offset })
+
+            WriteAction.run<RuntimeException> { settings.setProviderEnabled(providerId, false) }
+            checkNotNull(cache.onSignaturesUpdated).invoke()
+            myFixture.doHighlighting()
+            assertEmpty(inlayModel.getInlineElementsInRange(0, source.length))
+        } finally {
+            WriteAction.run<RuntimeException> {
+                if (originalEnabled == null) {
+                    settings.state.providerIdToEnabled.remove(providerId)
+                } else {
+                    settings.setProviderEnabled(providerId, originalEnabled)
+                }
+            }
         }
     }
 }
-

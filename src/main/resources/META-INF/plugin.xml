@@ -104,8 +104,13 @@
 
         <!-- Inlay hints: inline parameter name annotations for positional arguments
              (parameter order comes from the official quarkdown language-server). -->
-        <codeInsight.inlayProvider
+        <codeInsight.declarativeInlayProvider
                 language="Quarkdown"
+                providerId="quarkdown.parameter.name.hints"
+                group="PARAMETERS_GROUP"
+                isEnabledByDefault="true"
+                bundle="messages.QuarkdownBundle"
+                nameKey="quarkdown.inlay.parameter.name"
                 implementationClass="cc.carm.plugin.intellij.quarkdown.lang.inlay.QuarkdownParameterNameInlayProvider"/>
 
         <!-- Parameter Info (Ctrl+P): shows the function signature and current parameter
@@ -187,10 +192,6 @@
                 language="Quarkdown"
                 implementationClass="cc.carm.plugin.intellij.quarkdown.lang.marker.QuarkdownHeadingLineMarkerProvider"/>
 
-        <!-- Floating table editor buttons (+row, +col, alignment) -->
-        <codeInsight.inlayProvider
-                language="Quarkdown"
-                implementationClass="cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableEditorProvider"/>
         <!-- Floating formatting toolbar shown on text selection (installed via
              EditorFactoryListener in FloatingToolbarCustomizer, see QuarkdownStartupActivity) -->
         <!-- Makes the floating toolbar customizable in Settings -->

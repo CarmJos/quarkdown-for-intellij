@@ -1,7 +1,6 @@
 package cc.carm.plugin.intellij.quarkdown.action.equation
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownBundle
-import cc.carm.plugin.intellij.quarkdown.lang.equation.QuarkdownEquationSyntax
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent

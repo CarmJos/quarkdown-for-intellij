@@ -11,6 +11,7 @@ import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.application.readAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
@@ -30,9 +31,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.Point
@@ -72,7 +73,8 @@ class FormattingFloatingToolbar(
         MutableSharedFlow<HintRequest>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val hintCollectorJob: Job = coroutineScope.launch {
-        hintRequests.debounce(50.milliseconds).collectLatest { request ->
+        hintRequests.collectLatest { request ->
+            delay(50.milliseconds)
             withContext(Dispatchers.Main) {
                 when (request) {
                     HintRequest.SHOW -> showIfHidden()
@@ -147,10 +149,7 @@ class FormattingFloatingToolbar(
         preventHintFromShowing = true
         if (isShown() || !isEnabled()) return
         // Mirrors the official FloatingToolbar: PSI access is done under a read action.
-        val canBeShown = com.intellij.openapi.application.ReadAction.compute<Boolean, RuntimeException> {
-            canBeShownAtCurrentSelection()
-        }
-        if (!canBeShown) return
+        if (!readAction { canBeShownAtCurrentSelection() }) return
         val newHint = createHint() ?: return
         showHint(newHint)
         newHint.addHintListener {
@@ -350,13 +349,12 @@ class FormattingFloatingToolbar(
             if (isInFunctionCall(text, offset)) return true
 
             // Image syntax `![alt](path)` or link `[text](url)`: caret inside `(…)`.
-            if (line.contains('!') && line.contains("](")) return true
-            if (line.contains("](")) {
-                val parenOpen = line.indexOf("](")
+            val parenOpen = line.indexOf("](")
+            if (parenOpen >= 0) {
+                if (line.contains('!')) return true
                 val parenClose = line.indexOf(')', parenOpen + 2)
                 val caretInLine = offset - lineStart
-                if (parenOpen >= 0 && parenClose < 0) return true          // unfinished destination
-                if (parenOpen >= 0 && caretInLine > parenOpen + 1 && (parenClose < 0 || caretInLine < parenClose)) return true
+                return parenClose < 0 || caretInLine in (parenOpen + 2) until parenClose
             }
 
             return false

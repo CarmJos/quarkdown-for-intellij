@@ -1,38 +1,27 @@
-@file:Suppress("UnstableApiUsage")
-
 package cc.carm.plugin.intellij.quarkdown.lang.table
 
 import cc.carm.plugin.intellij.quarkdown.action.table.TableActionKeys
 import cc.carm.plugin.intellij.quarkdown.action.table.TableActionPlaces
+import cc.carm.plugin.intellij.quarkdown.action.table.TableSnapshot
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownGraphicsUtils.clearHalfOvalOverEditor
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownGraphicsUtils.fillHalfOval
-import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownGraphicsUtils.useCopy
 import cc.carm.plugin.intellij.quarkdown.ui.QuarkdownActionToolbarUtils
 import com.intellij.codeInsight.hint.HintManager
-import com.intellij.codeInsight.hint.HintManagerImpl
-import com.intellij.codeInsight.hints.presentation.BasePresentation
-import com.intellij.codeInsight.hints.presentation.InlayPresentation
-import com.intellij.codeInsight.hints.presentation.PresentationFactory
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.command.executeCommand
 import com.intellij.openapi.editor.Editor
-import com.intellij.openapi.editor.markup.TextAttributes
-import com.intellij.ui.LightweightHint
-import com.intellij.util.ui.GraphicsUtil
+import com.intellij.openapi.editor.Inlay
 import java.awt.Graphics2D
 import java.awt.Point
 import java.awt.Rectangle
-import java.awt.event.MouseEvent
-import javax.swing.JComponent
-import javax.swing.SwingUtilities
 
 internal class QuarkdownVerticalBarPresentation(
-    private val editor: Editor,
-    private val block: QuarkdownTableModificationUtils.TableBlock,
-    private val rowIndex: Int,
-    private val hover: Boolean
-) : BasePresentation() {
+    editor: Editor,
+    block: QuarkdownTableModificationUtils.TableBlock,
+    private val rowIndex: Int
+) : QuarkdownTableBar(editor, block, QuarkdownTableInlayProperties.leftRightPadding, 0) {
+    private var hovered = false
     private enum class RowLocation { FIRST, LAST, OTHER }
 
     private val rowLocation: RowLocation = when (rowIndex) {
@@ -40,18 +29,16 @@ internal class QuarkdownVerticalBarPresentation(
         block.lines.lastIndex -> RowLocation.LAST
         else -> RowLocation.OTHER
     }
-    override val width: Int get() = barWidth
-    override val height: Int get() = editor.lineHeight
+    private val height: Int get() = editor.lineHeight
 
-    override fun toString(): String = "QuarkdownVerticalBarPresentation"
+    override fun calcWidthInPixels(inlay: Inlay<*>) =
+        barWidth + 2 * QuarkdownTableInlayProperties.leftRightPadding
 
-    override fun paint(graphics: Graphics2D, attributes: TextAttributes) {
-        if (editor.isDisposed) return
-        graphics.useCopy { local ->
-            GraphicsUtil.setupAntialiasing(local)
-            GraphicsUtil.setupRoundedBorderAntialiasing(local)
-            paintRow(local, rowLocation)
-        }
+    override fun hover(point: Point?): Boolean {
+        val active = point != null
+        if (hovered == active) return false
+        hovered = active
+        return true
     }
 
     private fun calculateBarRect(location: RowLocation): Rectangle = when (location) {
@@ -60,9 +47,10 @@ internal class QuarkdownVerticalBarPresentation(
         RowLocation.LAST -> Rectangle(0, 0, barWidth, height - barWidth / 2)
     }
 
-    private fun paintRow(graphics: Graphics2D, location: RowLocation) {
+    override fun paintBar(graphics: Graphics2D) {
+        val location = rowLocation
         val rect = calculateBarRect(location)
-        actuallyPaintBar(graphics, rect, hover)
+        actuallyPaintBar(graphics, rect, hovered)
         graphics.color = QuarkdownTableInlayProperties.circleColor
         when (location) {
             RowLocation.OTHER -> paintOtherCircles(graphics, rect)
@@ -100,36 +88,22 @@ internal class QuarkdownVerticalBarPresentation(
         graphics.clearHalfOvalOverEditor(rect.x, rect.y + rect.height - barWidth / 2, barWidth, barWidth, upper = false)
     }
 
-    override fun mouseClicked(event: MouseEvent, translated: Point) {
-        when {
-            SwingUtilities.isLeftMouseButton(event) && event.clickCount.mod(2) == 0 -> handleMouseLeftDoubleClick()
-            SwingUtilities.isLeftMouseButton(event) -> handleMouseLeftClick()
+    override fun click(point: Point, doubleClick: Boolean) {
+        if (!isCurrent) return
+        if (doubleClick) {
+            executeCommand(editor.project) {
+                QuarkdownTableModificationUtils.selectRow(editor.project, editor, block, rowIndex)
+            }
+        } else {
+            showToolbar()
         }
-    }
-
-    private fun handleMouseLeftClick() = showToolbar()
-    private fun handleMouseLeftDoubleClick() {
-        executeCommand(editor.project) {
-            QuarkdownTableModificationUtils.selectRow(editor.project, editor, block, rowIndex)
-        }
-    }
-
-    private fun calculateToolbarPosition(componentHeight: Int): Point {
-        val position = editor.offsetToXY(block.lineStarts[rowIndex])
-        val editorParent = editor.contentComponent.topLevelAncestor.locationOnScreen
-        val editorPosition = editor.contentComponent.locationOnScreen
-        position.translate(editorPosition.x - editorParent.x, editorPosition.y - editorParent.y)
-        position.translate(0, -editor.lineHeight)
-        position.translate(0, -componentHeight)
-        val rect = calculateBarRect(rowLocation)
-        position.translate(rect.x, -rect.y - barWidth * 2 - 2)
-        return position
     }
 
     private fun showToolbar() {
         // Public-API replacement for the internal ToolbarUtils.createTargetComponent.
+        val snapshot = TableSnapshot(editor.document, block)
         val targetComponent = QuarkdownActionToolbarUtils.createTargetComponent(editor) { sink ->
-            TableActionKeys.putRowSnapshot(sink, block, rowIndex)
+            TableActionKeys.putRowSnapshot(sink, snapshot, rowIndex)
         }
         // Public-API replacement for ToolbarUtils.createImmediatelyUpdatedToolbar.
         val toolbar = QuarkdownActionToolbarUtils.createToolbar(
@@ -143,52 +117,15 @@ internal class QuarkdownVerticalBarPresentation(
             addToCenter(toolbar.component)
         }
         QuarkdownActionToolbarUtils.populateImmediately(toolbar, editor.contentComponent) {
-            if (editor.isDisposed) return@populateImmediately
+            if (!isCurrent || snapshot.currentBlock(editor.document) == null || !editor.contentComponent.isShowing) return@populateImmediately
             if (!it.hasVisibleActions()) return@populateImmediately
-            createAndShowHint(content)
+            showToolbarHint(content, 0, HintManager.HIDE_BY_ESCAPE)
         }
-    }
-
-    private fun createAndShowHint(content: JComponent) {
-        val hint = LightweightHint(content)
-        hint.setForceShowAsPopup(true)
-        val targetPoint = calculateToolbarPosition(hint.component.preferredSize.height)
-        val hintManager = HintManagerImpl.getInstanceImpl()
-        hintManager.hideAllHints()
-        val flags = HintManager.HIDE_BY_ESCAPE or HintManager.HIDE_BY_SCROLLING or
-                HintManager.HIDE_BY_CARET_MOVE or HintManager.HIDE_BY_TEXT_CHANGE
-        hintManager.showEditorHint(hint, editor, targetPoint, flags, 0, false)
     }
 
     companion object {
         const val barWidth = QuarkdownTableInlayProperties.barSize
         private val rowActionGroup: ActionGroup
             get() = ActionManager.getInstance().getAction("Quarkdown.TableRowActions") as ActionGroup
-
-        fun create(
-            factory: PresentationFactory,
-            editor: Editor,
-            block: QuarkdownTableModificationUtils.TableBlock,
-            rowIndex: Int
-        ): InlayPresentation {
-            val base = QuarkdownVerticalBarPresentation(editor, block, rowIndex, hover = false)
-            val hoverPresentation = QuarkdownVerticalBarPresentation(editor, block, rowIndex, hover = true)
-            return factory.changeOnHover(
-                wrapPresentation(factory, editor, base),
-                { wrapPresentation(factory, editor, hoverPresentation) }
-            )
-        }
-
-        private fun wrapPresentation(
-            factory: PresentationFactory,
-            editor: Editor,
-            presentation: InlayPresentation
-        ): InlayPresentation {
-            return factory.inset(
-                QuarkdownPresentationWithCustomCursor(editor, presentation),
-                left = QuarkdownTableInlayProperties.leftRightPadding,
-                right = QuarkdownTableInlayProperties.leftRightPadding
-            )
-        }
     }
 }

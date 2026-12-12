@@ -46,7 +46,7 @@ class QuarkdownParameterNameCompletionContributor : CompletionContributor() {
 
             // Use the live caret offset (parameters.offset may be stale in the direct
             // contributor invocation; the path contributor relies on the editor caret too).
-            val offset = parameters.editor?.caretModel?.offset ?: return
+            val offset = parameters.editor.caretModel.offset
             if (offset <= 0) return
             val text = file.text
             if (offset > text.length) return

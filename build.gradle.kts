@@ -7,11 +7,11 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.testing.Test
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import java.io.File
 import java.net.Proxy
 import java.net.ProxySelector
 import java.net.URI
-import java.net.URL
 import java.time.Instant
 import java.util.zip.ZipInputStream
 
@@ -33,6 +33,9 @@ plugins {
 // compatibility bridges has no effect on consumers.
 kotlin {
     compilerOptions {
+        // Match the API baseline for build 252. Targeting 2.3+ also emits coroutine
+        // debug metadata that older IDE runtimes cannot read (KT-79354).
+        apiVersion = KotlinVersion.KOTLIN_2_1
         jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
     }
 }
@@ -47,7 +50,7 @@ abstract class GenerateCodeBlockLanguagesTask : DefaultTask() {
     @TaskAction
     fun generate() {
         val markdownContent: String? = try {
-            URL("https://raw.githubusercontent.com/highlightjs/highlight.js/main/SUPPORTED_LANGUAGES.md")
+            URI("https://raw.githubusercontent.com/highlightjs/highlight.js/main/SUPPORTED_LANGUAGES.md").toURL()
                 .readText()
         } catch (e: Exception) {
             logger.warn("Failed to download highlight.js language list: ${e.message}. Using fallback.")
@@ -171,7 +174,7 @@ abstract class GenerateCodeBlockLanguagesTask : DefaultTask() {
 // ── Auto-generate code block languages JSON from highlight.js ───────
 val generatedLanguagesDir = layout.buildDirectory.dir("generated/resources/quarkdown-codeblock-languages")
 
-val generateCodeBlockLanguages by tasks.registering(GenerateCodeBlockLanguagesTask::class) {
+val generateCodeBlockLanguages = tasks.register<GenerateCodeBlockLanguagesTask>("generateCodeBlockLanguages") {
     description = "Downloads SUPPORTED_LANGUAGES.md from highlight.js and generates CodeBlockLanguage JSON data"
     group = "quarkdown"
 
@@ -190,14 +193,15 @@ tasks.named("processResources") {
 
 // ── Quarkdown installation path detection ──────────────────────────
 // Resolves a local Quarkdown installation home. A home is only considered valid when it
-// contains `lib/quarkdown-stdlib.jar`. Candidates are checked in order:
+// contains the stdlib and language server (recent distributions use a -jvm suffix).
+// Candidates are checked in order:
 //   1. the QUARKDOWN_HOME environment variable,
 //   2. well-known install locations (scoop, Program Files, brew, /opt, …),
 //   3. a `quarkdown` launcher found on PATH (its home is resolved by walking up the
 //      directory chain until `lib/` is found — this handles both `<home>/bin` and
 //      scoop-style shims correctly).
 
-val quarkdownHome: String? = resolveQuarkdownHome()?.absolutePath
+val localQuarkdownHome: File? = resolveQuarkdownHome()
 
 fun resolveQuarkdownHome(): File? =
     validQuarkdownHome(System.getenv("QUARKDOWN_HOME"))
@@ -266,11 +270,11 @@ fun findDefaultInstallations(): File? {
     return null
 }
 
-/** Returns [path] as a File when it is a valid Quarkdown home, or `null`. */
+/** Accept the original and multiplatform JVM distributions. */
 fun validQuarkdownHome(path: String?): File? {
     if (path.isNullOrBlank()) return null
     val home = File(path.trim())
-    return home.takeIf { File(home, "lib/quarkdown-stdlib.jar").exists() }
+    return home.takeIf(DownloadQuarkdownSdkTask::hasSdk)
 }
 
 // ── Quarkdown SDK auto-download for tests ──────────────────────────
@@ -303,6 +307,12 @@ fun quarkdownSdkPlatformAsset(): String {
  */
 abstract class DownloadQuarkdownSdkTask : DefaultTask() {
 
+    companion object {
+        fun hasSdk(home: File): Boolean = listOf("stdlib", "lsp").all { module ->
+            File(home, "lib/quarkdown-$module.jar").isFile || File(home, "lib/quarkdown-$module-jvm.jar").isFile
+        }
+    }
+
     @get:Input
     abstract val assetName: Property<String>
 
@@ -322,12 +332,11 @@ abstract class DownloadQuarkdownSdkTask : DefaultTask() {
             return
         }
         val home = outputDir.get().asFile
-        val stdlib = File(home, "lib/quarkdown-stdlib.jar")
-        if (stdlib.exists() && !forceRefresh.get()) {
+        if (hasSdk(home) && !forceRefresh.get()) {
             logger.lifecycle("Quarkdown SDK already present at {}", home)
             return
         }
-        if (stdlib.exists()) home.deleteRecursively()
+        if (hasSdk(home)) home.deleteRecursively()
 
         val asset = assetName.get()
         val url = "https://github.com/iamgio/quarkdown/releases/download/latest/$asset"
@@ -373,7 +382,7 @@ abstract class DownloadQuarkdownSdkTask : DefaultTask() {
                 if (!entry.isDirectory && (name.startsWith("lib/") || name.startsWith("docs/"))) {
                     val target = File(home, name)
                     target.parentFile.mkdirs()
-                    zis.copyTo(target.outputStream())
+                    target.outputStream().use { zis.copyTo(it) }
                 }
                 zis.closeEntry()
                 entry = zis.nextEntry
@@ -383,9 +392,6 @@ abstract class DownloadQuarkdownSdkTask : DefaultTask() {
         logger.lifecycle("Quarkdown SDK ready at {}", home)
     }
 }
-
-// Prefer a locally installed Quarkdown; otherwise fall back to the downloaded SDK.
-val localQuarkdownHome: File? = resolveQuarkdownHome()
 
 fun quarkdownTestHome(): File = localQuarkdownHome ?: quarkdownSdkCacheDir
 
@@ -399,7 +405,7 @@ val quarkdownSdkForce: Boolean =
 val quarkdownTestOffline: Boolean =
     providers.gradleProperty("quarkdown.test.offline").map { it.toBoolean() }.orElse(false).get()
 
-val downloadQuarkdownSdk by tasks.registering(DownloadQuarkdownSdkTask::class) {
+val downloadQuarkdownSdk = tasks.register<DownloadQuarkdownSdkTask>("downloadQuarkdownSdk") {
     group = "quarkdown"
     description = "Downloads and extracts the Quarkdown SDK used by the tests"
     assetName.set(quarkdownSdkPlatformAsset())
@@ -441,8 +447,7 @@ dependencies {
     // The Quarkdown standard-library classes are never referenced at compile time:
     // the plugin only talks to the official `quarkdown language-server` over LSP
     // (stdio), so no quarkdown jars are needed on the compile classpath. Bundling them
-    // would also break compilation because the SDK ships Kotlin 2.3 metadata while this
-    // project compiles with Kotlin 2.1.
+    // also couples the plugin to the Kotlin runtime of a specific CLI distribution.
 }
 
 // Project metadata and developer information
@@ -463,8 +468,7 @@ allprojects {
                 "Implementation-Vendor" to "CarmJos",
                 "Built-By" to "CarmJos",
                 "Build-Jdk" to System.getProperty("java.version"),
-                "Build-Timestamp" to Instant.now().toString(),
-                "Quarkdown-Home" to (quarkdownHome ?: "not-found")
+                "Build-Timestamp" to Instant.now().toString()
             )
         }
     }
@@ -481,7 +485,7 @@ tasks.named("sourcesJar") {
 }
 
 // Print Quarkdown detection result
-println("Quarkdown home: ${quarkdownHome ?: "Not found - Quarkdown API will not be available"}")
+println("Quarkdown test SDK: ${quarkdownTestHome()}")
 
 // ── Plugin metadata & JetBrains Marketplace configuration ────────────
 // Values declared here are patched into META-INF/plugin.xml at build time

@@ -2,7 +2,6 @@ package cc.carm.plugin.intellij.quarkdown.lang.lsp
 
 import org.junit.Assert.*
 import org.junit.Assume
-import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.io.OutputStream
@@ -28,18 +27,6 @@ import java.util.concurrent.TimeUnit
  */
 class QuarkdownLspServerIntegrationTest {
 
-    private var quarkdownHome: String? = null
-
-    @Before
-    fun resolveHome() {
-        val configured = System.getProperty("quarkdown.test.home")
-            ?: System.getenv("QUARKDOWN_HOME")
-            ?: System.getenv("QUARKDOWN_LSP_HOME")
-        if (configured != null && File(configured, "lib/quarkdown-lsp.jar").exists()) {
-            quarkdownHome = configured
-        }
-    }
-
     private fun isWindows(): Boolean =
         System.getProperty("os.name").lowercase().contains("win")
 
@@ -55,7 +42,7 @@ class QuarkdownLspServerIntegrationTest {
     }
 
     private fun withServer(block: (LspClient, Map<*, *>) -> Unit) {
-        val home = quarkdownHome
+        val home = quarkdownLspTestHome()
         if (home == null) {
             Assume.assumeTrue("quarkdown home not configured, skipping LSP integration test", false)
             return

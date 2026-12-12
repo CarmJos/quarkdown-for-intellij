@@ -144,7 +144,7 @@ object QuarkdownTableByRows {
             val dangling = leftover != null &&
                     (leftoverTrimmed.startsWith("{") || namedArgumentRegex.containsMatchIn(leftoverTrimmed))
             if (dangling) {
-                var pending = leftover!!
+                var pending = leftover
                 while (li < lines.size && braceDepth(pending) > 0) {
                     pending += "\n" + lines[li].text
                     li++

@@ -1,19 +1,22 @@
-﻿@file:Suppress("UnstableApiUsage")
+﻿package cc.carm.plugin.intellij.quarkdown.lang.table
 
-package cc.carm.plugin.intellij.quarkdown.lang.table
-
-import com.intellij.codeInsight.hints.presentation.BasePresentation
-import com.intellij.codeInsight.hints.presentation.InlayPresentation
-import com.intellij.codeInsight.hints.presentation.PresentationListener
+import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownGraphicsUtils.useCopy
+import com.intellij.codeInsight.hint.HintManager
+import com.intellij.codeInsight.hint.HintManagerImpl
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.EditorCustomElementRenderer
+import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.editor.colors.EditorColorsManager
-import com.intellij.openapi.editor.impl.EditorImpl
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.ui.JBColor
+import com.intellij.ui.LightweightHint
+import com.intellij.util.ui.GraphicsUtil
 import com.intellij.util.ui.UIUtil
 import java.awt.*
-import java.awt.event.MouseEvent
 import java.awt.geom.Arc2D
+import java.awt.geom.Rectangle2D
+import javax.swing.JComponent
+import javax.swing.SwingUtilities
 
 internal object QuarkdownTableInlayProperties {
     const val barSize = 6
@@ -57,55 +60,59 @@ internal object QuarkdownGraphicsUtils {
     }
 }
 
-internal class QuarkdownPresentationWithCustomCursor(
-    private val editor: Editor,
-    private val delegate: InlayPresentation
-) : BasePresentation() {
+/** InlayModel supplies editor coordinates for painting and mouse events. */
+internal abstract class QuarkdownTableBar(
+    protected val editor: Editor,
+    protected val block: QuarkdownTableModificationUtils.TableBlock,
+    private val paddingX: Int,
+    private val paddingY: Int
+) : EditorCustomElementRenderer {
+    private var stamp = editor.document.modificationStamp
+    private var owner: Inlay<*>? = null
+    private var activeHint: LightweightHint? = null
 
-    private val delegateListener = object : PresentationListener {
-        override fun contentChanged(area: Rectangle) = fireContentChanged(area)
-        override fun sizeChanged(previousSize: Dimension, newSize: Dimension) =
-            fireSizeChanged(previousSize, newSize)
+    fun markCurrent(inlay: Inlay<*>) {
+        owner = inlay
+        stamp = editor.document.modificationStamp
     }
 
-    init {
-        // Forward size/content changes of the wrapped presentation to our listeners.
-        delegate.addListener(delegateListener)
+    fun detach() {
+        owner = null
+        activeHint?.hide()
     }
 
-    override val width: Int get() = delegate.width
-    override val height: Int get() = delegate.height
+    protected val isCurrent: Boolean
+        get() = !editor.isDisposed && owner?.isValid == true && editor.document.modificationStamp == stamp
 
-    override fun paint(graphics: Graphics2D, attributes: TextAttributes) =
-        delegate.paint(graphics, attributes)
-
-    override fun mouseClicked(event: MouseEvent, translated: Point) =
-        delegate.mouseClicked(event, translated)
-
-    override fun mousePressed(event: MouseEvent, translated: Point) =
-        delegate.mousePressed(event, translated)
-
-    override fun mouseReleased(event: MouseEvent, translated: Point) =
-        delegate.mouseReleased(event, translated)
-
-    override fun mouseMoved(event: MouseEvent, translated: Point) {
-        (editor as? EditorImpl)?.setCustomCursor(cursorRequestor, Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR))
-        delegate.mouseMoved(event, translated)
+    protected fun showToolbarHint(content: JComponent, x: Int, hideKey: Int) {
+        val bounds = owner?.bounds ?: return
+        val hint = LightweightHint(content)
+        hint.setForceShowAsPopup(true)
+        val target = SwingUtilities.convertPoint(
+            editor.contentComponent, bounds.x + x, bounds.y - content.preferredSize.height - 2,
+            HintManagerImpl.getExternalComponent(editor)
+        )
+        val manager = HintManagerImpl.getInstanceImpl()
+        manager.hideAllHints()
+        activeHint = hint
+        hint.addHintListener { if (activeHint === hint) activeHint = null }
+        val flags = hideKey or HintManager.HIDE_BY_SCROLLING or HintManager.HIDE_BY_CARET_MOVE or HintManager.HIDE_BY_TEXT_CHANGE
+        manager.showEditorHint(hint, editor, target, flags, 0, false)
     }
 
-    override fun mouseExited() {
-        (editor as? EditorImpl)?.setCustomCursor(cursorRequestor, null)
-        delegate.mouseExited()
+    override fun paint(inlay: Inlay<*>, g: Graphics2D, targetRegion: Rectangle2D, textAttributes: TextAttributes) {
+        g.useCopy { local ->
+            local.translate(targetRegion.x + paddingX, targetRegion.y + paddingY)
+            GraphicsUtil.setupAntialiasing(local)
+            GraphicsUtil.setupRoundedBorderAntialiasing(local)
+            paintBar(local)
+        }
     }
 
-    override fun translatePoint(p: Point): Point = delegate.translatePoint(p)
+    fun localPoint(point: Point, bounds: Rectangle) =
+        Point(point.x - bounds.x - paddingX, point.y - bounds.y - paddingY)
 
-    override fun updateState(prevPresentation: InlayPresentation): Boolean =
-        delegate.updateState(prevPresentation)
-
-    override fun toString(): String = delegate.toString()
-
-    companion object {
-        private val cursorRequestor = Object()
-    }
+    protected abstract fun paintBar(graphics: Graphics2D)
+    abstract fun hover(point: Point?): Boolean
+    abstract fun click(point: Point, doubleClick: Boolean)
 }

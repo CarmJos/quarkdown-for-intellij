@@ -2,9 +2,19 @@ package cc.carm.plugin.intellij.quarkdown.lang.lsp
 
 import org.junit.Assert.assertTrue
 import org.junit.Assume
-import org.junit.Before
 import org.junit.Test
 import java.io.File
+
+/** Both the original and multiplatform CLI distributions ship the language server. */
+internal fun quarkdownLspTestHome(): String? {
+    val home = System.getProperty("quarkdown.test.home")
+        ?: System.getenv("QUARKDOWN_HOME")
+        ?: System.getenv("QUARKDOWN_LSP_HOME")
+        ?: return null
+    return home.takeIf {
+        File(it, "lib/quarkdown-lsp.jar").isFile || File(it, "lib/quarkdown-lsp-jvm.jar").isFile
+    }
+}
 
 /**
  * Unit tests for the LSP server connection provider — verifies the command line the plugin
@@ -13,20 +23,9 @@ import java.io.File
  */
 class QuarkdownLanguageServerConnectionProviderTest {
 
-    private var home: String? = null
-
-    @Before
-    fun resolveHome() {
-        val configured = System.getProperty("quarkdown.test.home")
-            ?: System.getenv("QUARKDOWN_HOME")
-        if (configured != null && File(configured, "lib/quarkdown-lsp.jar").exists()) {
-            home = configured
-        }
-    }
-
     @Test
     fun `resolveJavaExecutable finds the bundled JRE or a system java`() {
-        val home = this.home
+        val home = quarkdownLspTestHome()
         if (home == null) {
             Assume.assumeTrue("quarkdown home not configured, skipping", false)
             return

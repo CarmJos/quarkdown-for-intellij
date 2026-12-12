@@ -5,7 +5,6 @@ import com.intellij.openapi.util.SystemInfo
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
-import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipInputStream
 
 /**

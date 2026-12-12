@@ -49,7 +49,7 @@ class QuarkdownParameterInfoHandler :
         // with the freshly cached signature.
         cache.requestSignature(call.name, context.file) { _ ->
             val editor = context.editor
-            if (context.project.isDisposed || editor == null || editor.isDisposed) return@requestSignature
+            if (context.project.isDisposed || editor.isDisposed) return@requestSignature
             ApplicationManager.getApplication().invokeLater {
                 if (editor.isDisposed) return@invokeLater
                 AutoPopupController.getInstance(context.project).autoPopupParameterInfo(editor, element)

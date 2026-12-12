@@ -9,6 +9,7 @@ import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.util.TextRange
 import com.intellij.psi.ContributedReferenceHost
 import com.intellij.psi.FileViewProvider
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiReference
 
@@ -32,7 +33,7 @@ class QuarkdownPsiFile(viewProvider: FileViewProvider) : PsiFileBase(viewProvide
      * range is returned so the entire `button-start-action` is treated as one unit.
      */
     override fun findReferenceAt(offset: Int): PsiReference? {
-        var element = findElementAt(offset) ?: return null
+        var element: PsiElement? = findElementAt(offset) ?: return null
         val service = com.intellij.psi.PsiReferenceService.getService()
 
         // Collect every reference that covers the offset (leaf-local and file-level).

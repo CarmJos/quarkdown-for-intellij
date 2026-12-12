@@ -3,19 +3,27 @@
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableModificationUtils
 import com.intellij.openapi.actionSystem.DataKey
 import com.intellij.openapi.actionSystem.DataSink
+import com.intellij.openapi.editor.Document
+
+/** Captured at click time, before asynchronous toolbar population. */
+internal class TableSnapshot(private val source: Document, private val block: QuarkdownTableModificationUtils.TableBlock) {
+    private val stamp = source.modificationStamp
+
+    fun currentBlock(document: Document) = block.takeIf { document === source && document.modificationStamp == stamp }
+}
 
 internal object TableActionKeys {
-    val TABLE_OFFSET = DataKey.create<Int>("QuarkdownTableBarOffset")
+    val TABLE = DataKey.create<TableSnapshot>("QuarkdownTableBarSnapshot")
     val ROW_INDEX = DataKey.create<Int>("QuarkdownTableBarRowIndex")
     val COLUMN_INDEX = DataKey.create<Int>("QuarkdownTableBarColumnIndex")
-    fun putRowSnapshot(sink: DataSink, block: QuarkdownTableModificationUtils.TableBlock, rowIndex: Int) {
-        sink.lazy(TABLE_OFFSET) { block.startOffset }
-        sink.lazy(ROW_INDEX) { rowIndex }
+    fun putRowSnapshot(sink: DataSink, snapshot: TableSnapshot, rowIndex: Int) {
+        sink[TABLE] = snapshot
+        sink[ROW_INDEX] = rowIndex
     }
 
-    fun putColumnSnapshot(sink: DataSink, block: QuarkdownTableModificationUtils.TableBlock, columnIndex: Int) {
-        sink.lazy(TABLE_OFFSET) { block.startOffset }
-        sink.lazy(COLUMN_INDEX) { columnIndex }
+    fun putColumnSnapshot(sink: DataSink, snapshot: TableSnapshot, columnIndex: Int) {
+        sink[TABLE] = snapshot
+        sink[COLUMN_INDEX] = columnIndex
     }
 }
 

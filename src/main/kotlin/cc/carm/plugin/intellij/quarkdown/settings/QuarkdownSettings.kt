@@ -21,6 +21,7 @@ class QuarkdownSettings : SimplePersistentStateComponent<QuarkdownSettings.State
         var autoSavePreviewFiles by property(true)
         var autoOpenBrowser by property(false)
         var disableBuiltinPreview by property(false)
+        var showTableHandles by property(true)
     }
 
     companion object {

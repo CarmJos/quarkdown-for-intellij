@@ -10,12 +10,14 @@ import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
+import com.intellij.openapi.fileChooser.FileChooserFactory
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogBuilder
-import com.intellij.openapi.ui.TextBrowseFolderListener
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.io.NioFiles
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.components.JBLabel
@@ -234,13 +236,26 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
         val label = JBLabel(QuarkdownBundle.message("quarkdown.preview.file.selector"))
         label.border = JBUI.Borders.empty(0, 4)
 
+        val descriptor = FileChooserDescriptorFactory.singleFile()
+            .withExtensionFilter(QuarkdownFileType.INSTANCE)
+            .withTitle(QuarkdownBundle.message("quarkdown.preview.file.selector.browse"))
         fileField.apply {
             textField.columns = 30
             preferredSize = JBUI.size(300, 28)
             maximumSize = JBUI.size(340, 28)
             (textField as? JBTextField)?.emptyText?.text = autoFileText()
-            addBrowseFolderListener(createFileBrowseListener())
-            addActionListener { applyFileFieldText() }
+            val application = ApplicationManager.getApplication()
+            if (!application.isUnitTestMode && !application.isHeadlessEnvironment) {
+                FileChooserFactory.getInstance()?.installFileCompletion(
+                    textField, descriptor, true, this@QuarkdownPreviewPanel,
+                )
+            }
+            addActionListener {
+                applyFileFieldText()
+                FileChooser.chooseFile(descriptor, project, textField, initialBrowseFile()) { chosenFile ->
+                    text = chosenFile.presentableUrl
+                }
+            }
             textField.document.addDocumentListener(object : javax.swing.event.DocumentListener {
                 override fun insertUpdate(e: javax.swing.event.DocumentEvent) = scheduleFileApply()
                 override fun removeUpdate(e: javax.swing.event.DocumentEvent) = scheduleFileApply()
@@ -255,23 +270,15 @@ class QuarkdownPreviewPanel(private val project: Project) : Disposable {
         return panel
     }
 
-    /**
-     * Browse-listener for the file selector. The file chooser opens at the currently
-     * selected file's directory when one is set; otherwise it defaults to the project
-     * root instead of starting from the computer's root directory.
-     */
-    private fun createFileBrowseListener(): TextBrowseFolderListener =
-        object : TextBrowseFolderListener(
-            FileChooserDescriptorFactory.createSingleFileDescriptor(QuarkdownFileType.INSTANCE)
-                .withTitle(QuarkdownBundle.message("quarkdown.preview.file.selector.browse")),
-            project,
-        ) {
-            override fun getInitialFile(): VirtualFile? {
-                super.getInitialFile()?.let { return it }
-                val basePath = this@QuarkdownPreviewPanel.project.basePath ?: return null
-                return LocalFileSystem.getInstance().findFileByPath(basePath)
-            }
+    private fun initialBrowseFile(): VirtualFile? {
+        val fileSystem = LocalFileSystem.getInstance()
+        var path = NioFiles.toPath(fileField.textField.text.trim())?.takeIf { it.isAbsolute }
+        while (path != null) {
+            fileSystem.findFileByNioFile(path)?.let { return it }
+            path = path.parent
         }
+        return project.basePath?.let(fileSystem::findFileByPath)
+    }
 
     private fun createContent(): JComponent {
         val b = browser

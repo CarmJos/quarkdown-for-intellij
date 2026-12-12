@@ -9,6 +9,7 @@ import com.intellij.ide.util.treeView.smartTree.TreeElement
 import com.intellij.navigation.ItemPresentation
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.util.OpenSourceUtil
 import javax.swing.Icon
 
 /**
@@ -97,7 +98,7 @@ class QuarkdownStructureTreeElement(private val element: PsiElement) : Structure
     override fun navigate(requestFocus: Boolean) {
         if (!canNavigate()) return
         val descriptor = PsiNavigationSupport.getInstance().getDescriptor(element) ?: return
-        descriptor.navigate(requestFocus)
+        OpenSourceUtil.navigate(requestFocus, descriptor)
     }
 
     /** Children of a heading: nested headings plus the content blocks in its section. */

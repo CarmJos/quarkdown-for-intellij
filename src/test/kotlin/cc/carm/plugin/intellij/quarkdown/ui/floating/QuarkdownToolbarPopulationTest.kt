@@ -1,19 +1,32 @@
 package cc.carm.plugin.intellij.quarkdown.ui.floating
 
+import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
 import cc.carm.plugin.intellij.quarkdown.action.table.RemoveCurrentColumnAction
 import cc.carm.plugin.intellij.quarkdown.action.table.TableActionKeys
+import cc.carm.plugin.intellij.quarkdown.action.table.TableSnapshot
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableModificationUtils
 import cc.carm.plugin.intellij.quarkdown.ui.QuarkdownActionToolbarUtils
 import com.intellij.ide.DataManager
+import com.intellij.ide.impl.HeadlessDataManager
 import com.intellij.openapi.actionSystem.ActionGroup
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.actionSystem.CommonDataKeys
+import com.intellij.openapi.actionSystem.DataSink
+import com.intellij.openapi.actionSystem.UiDataProvider
+import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.editor.EditorKind
+import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.LightVirtualFile
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.ui.UIUtil
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import javax.swing.JPanel
 
 /**
  * Verifies the floating toolbars are populated before the hint is shown, mirroring the
@@ -24,12 +37,40 @@ import java.util.concurrent.TimeUnit
  */
 class QuarkdownToolbarPopulationTest : BasePlatformTestCase() {
 
+    private lateinit var editor: Editor
+
+    // A standalone editor keeps the language server from starting in a temporary project
+    // directory while the test framework is tearing it down on Windows.
+    private fun configureEditor(text: String = "| A | B |\n|---|---|\n| a | b |\n") {
+        val file = LightVirtualFile("toolbar.qd", QuarkdownFileType.INSTANCE, text)
+        val document = checkNotNull(FileDocumentManager.getInstance().getDocument(file))
+        val factory = EditorFactory.getInstance()
+        editor = factory.createEditor(document, project, EditorKind.MAIN_EDITOR)
+        // Supply the file-editor context normally provided by the containing IDE window.
+        val host = object : JPanel(), UiDataProvider {
+            override fun uiDataSnapshot(sink: DataSink) {
+                sink[CommonDataKeys.PROJECT] = project
+                sink[CommonDataKeys.VIRTUAL_FILE] = file
+            }
+        }
+        host.add(editor.component)
+        Disposer.register(testRootDisposable) {
+            host.remove(editor.component)
+            factory.releaseEditor(editor)
+        }
+
+        // The default headless context ignores the component and its table data provider.
+        if (DataManager.getInstance() is HeadlessDataManager) {
+            HeadlessDataManager.fallbackToProductionDataManager(testRootDisposable)
+        }
+    }
+
     fun `test formatting toolbar is populated when callback fires`() {
-        myFixture.configureByText("populate.qd", "Some selected text.")
+        configureEditor("Some selected text.")
 
         val group = ActionManager.getInstance().getAction("Quarkdown.Toolbar.Floating") as ActionGroup
         val toolbar = QuarkdownActionToolbarUtils.createToolbar(
-            ActionPlaces.EDITOR_FLOATING_TOOLBAR, group, true, myFixture.editor.contentComponent
+            ActionPlaces.EDITOR_FLOATING_TOOLBAR, group, true, editor.contentComponent
         )
         com.intellij.util.ui.components.BorderLayoutPanel().apply {
             addToCenter(toolbar.component)
@@ -44,11 +85,12 @@ class QuarkdownToolbarPopulationTest : BasePlatformTestCase() {
     }
 
     fun `test table row toolbar population completes`() {
-        myFixture.configureByText("table.qd", "| A | B |\n|---|---|\n| a | b |\n")
+        configureEditor()
 
-        val block = QuarkdownTableModificationUtils.findTableBlocks(myFixture.file.text).first()
-        val targetComponent = QuarkdownActionToolbarUtils.createTargetComponent(myFixture.editor) { sink ->
-            TableActionKeys.putRowSnapshot(sink, block, 0)
+        val block = QuarkdownTableModificationUtils.findTableBlocks(editor.document.immutableCharSequence).first()
+        val snapshot = TableSnapshot(editor.document, block)
+        val targetComponent = QuarkdownActionToolbarUtils.createTargetComponent(editor) { sink ->
+            TableActionKeys.putRowSnapshot(sink, snapshot, 0)
         }
         val group = ActionManager.getInstance().getAction("Quarkdown.TableRowActions") as ActionGroup
         val toolbar = QuarkdownActionToolbarUtils.createToolbar(
@@ -58,19 +100,17 @@ class QuarkdownToolbarPopulationTest : BasePlatformTestCase() {
             addToCenter(toolbar.component)
         }
 
-        // The population callback must fire (the update must not hang); whether the actions
-        // are visible depends on the full editor data context, which is not available for the
-        // fixture editor (it is not displayed), so we only assert completion here.
         val ready = awaitPopulate(toolbar)
-        assertNotNull("population callback must fire for the table row toolbar", ready)
+        assertTrue("row toolbar should have visible actions", ready.hasVisibleActions())
     }
 
     fun `test table column toolbar population completes`() {
-        myFixture.configureByText("table.qd", "| A | B |\n|---|---|\n| a | b |\n")
+        configureEditor()
 
-        val block = QuarkdownTableModificationUtils.findTableBlocks(myFixture.file.text).first()
-        val targetComponent = QuarkdownActionToolbarUtils.createTargetComponent(myFixture.editor) { sink ->
-            TableActionKeys.putColumnSnapshot(sink, block, 0)
+        val block = QuarkdownTableModificationUtils.findTableBlocks(editor.document.immutableCharSequence).first()
+        val snapshot = TableSnapshot(editor.document, block)
+        val targetComponent = QuarkdownActionToolbarUtils.createTargetComponent(editor) { sink ->
+            TableActionKeys.putColumnSnapshot(sink, snapshot, 0)
         }
         val group = ActionManager.getInstance().getAction("Quarkdown.TableColumnActions") as ActionGroup
         val toolbar = QuarkdownActionToolbarUtils.createToolbar(
@@ -81,7 +121,7 @@ class QuarkdownToolbarPopulationTest : BasePlatformTestCase() {
         }
 
         val ready = awaitPopulate(toolbar)
-        assertNotNull("population callback must fire for the table column toolbar", ready)
+        assertTrue("column toolbar should have visible actions", ready.hasVisibleActions())
     }
 
     fun `test remove column action is registered in the column toolbar`() {
@@ -118,12 +158,25 @@ class QuarkdownToolbarPopulationTest : BasePlatformTestCase() {
         assertTrue("cell 3 must remain, got: $text", text.contains("3"))
     }
 
-    fun `test target component exposes editor data`() {
-        myFixture.configureByText("table.qd", "| A | B |\n|---|---|\n| a | b |\n")
+    fun `test table snapshot cannot be applied to an edited or different document`() {
+        val text = "| A | B |\n|---|---|\n| a | b |\n"
+        val document = EditorFactory.getInstance().createDocument(text)
+        val block = QuarkdownTableModificationUtils.findTableBlocks(text).single()
+        val snapshot = TableSnapshot(document, block)
+        assertSame(block, snapshot.currentBlock(document))
+        assertNull(snapshot.currentBlock(EditorFactory.getInstance().createDocument(text)))
 
-        val block = QuarkdownTableModificationUtils.findTableBlocks(myFixture.file.text).first()
-        val targetComponent = QuarkdownActionToolbarUtils.createTargetComponent(myFixture.editor) { sink ->
-            TableActionKeys.putRowSnapshot(sink, block, 0)
+        WriteCommandAction.runWriteCommandAction(project) { document.replaceString(2, 3, "C") }
+        assertNull(snapshot.currentBlock(document))
+    }
+
+    fun `test target component exposes editor data`() {
+        configureEditor()
+
+        val block = QuarkdownTableModificationUtils.findTableBlocks(editor.document.immutableCharSequence).first()
+        val snapshot = TableSnapshot(editor.document, block)
+        val targetComponent = QuarkdownActionToolbarUtils.createTargetComponent(editor) { sink ->
+            TableActionKeys.putRowSnapshot(sink, snapshot, 0)
         }
         val dataContext = DataManager.getInstance().getDataContext(targetComponent)
 
@@ -131,6 +184,7 @@ class QuarkdownToolbarPopulationTest : BasePlatformTestCase() {
         // otherwise the table actions cannot resolve the clicked row/column.
         assertNotNull("EDITOR must be available through the target component", dataContext.getData(CommonDataKeys.EDITOR))
         assertNotNull("PSI_FILE must be available through the target component", dataContext.getData(CommonDataKeys.PSI_FILE))
+        assertSame(snapshot, dataContext.getData(TableActionKeys.TABLE))
     }
 
     /**
@@ -141,7 +195,7 @@ class QuarkdownToolbarPopulationTest : BasePlatformTestCase() {
      */
     private fun awaitPopulate(toolbar: ActionToolbar): ActionToolbar {
         val result = CompletableFuture<ActionToolbar>()
-        QuarkdownActionToolbarUtils.populateImmediately(toolbar, myFixture.editor.contentComponent) { ready ->
+        QuarkdownActionToolbarUtils.populateImmediately(toolbar, editor.contentComponent) { ready ->
             result.complete(ready)
         }
         val deadline = System.currentTimeMillis() + 30_000

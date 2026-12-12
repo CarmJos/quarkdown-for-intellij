@@ -17,12 +17,8 @@ private fun AnActionEvent.quarkdownContext(): Pair<Editor, PsiFile>? {
     return editor to file
 }
 
-/** Locates the [QuarkdownTableModificationUtils.TableBlock] at [tableOffset] in [file]. */
-fun findBlock(file: PsiFile, tableOffset: Int?): QuarkdownTableModificationUtils.TableBlock? {
-    if (tableOffset == null) return null
-    return QuarkdownTableModificationUtils.findTableBlocks(file.text)
-        .firstOrNull { it.startOffset == tableOffset }
-}
+private fun AnActionEvent.currentTable(editor: Editor) =
+    getData(TableActionKeys.TABLE)?.currentBlock(editor.document)
 
 /** Group with update-on-BGT semantics (mirrors the Markdown plugin's TableActionsGroup). */
 class TableActionsGroup : DefaultActionGroup() {
@@ -42,17 +38,17 @@ abstract class RowBasedTableAction(
 ) : AnAction(text, description, null) {
     override fun actionPerformed(event: AnActionEvent) {
         val (editor, file) = event.quarkdownContext() ?: return
-        val block = findBlock(file, event.getData(TableActionKeys.TABLE_OFFSET)) ?: return
+        val block = event.currentTable(editor) ?: return
         val rowIndex = event.getData(TableActionKeys.ROW_INDEX) ?: return
         performAction(editor, file, block, rowIndex)
     }
 
     override fun update(event: AnActionEvent) {
-        val (editor, file) = event.quarkdownContext() ?: run {
+        val (editor, _) = event.quarkdownContext() ?: run {
             event.presentation.isEnabledAndVisible = false
             return
         }
-        val block = findBlock(file, event.getData(TableActionKeys.TABLE_OFFSET))
+        val block = event.currentTable(editor)
         val rowIndex = event.getData(TableActionKeys.ROW_INDEX)
         event.presentation.isEnabledAndVisible = block != null && rowIndex != null
         if (block != null && rowIndex != null) update(event, block, rowIndex)
@@ -195,17 +191,17 @@ abstract class ColumnBasedTableAction(
 ) : AnAction(text, description, null) {
     override fun actionPerformed(event: AnActionEvent) {
         val (editor, file) = event.quarkdownContext() ?: return
-        val block = findBlock(file, event.getData(TableActionKeys.TABLE_OFFSET)) ?: return
+        val block = event.currentTable(editor) ?: return
         val columnIndex = event.getData(TableActionKeys.COLUMN_INDEX) ?: return
         performAction(editor, file, block, columnIndex)
     }
 
     override fun update(event: AnActionEvent) {
-        val (editor, file) = event.quarkdownContext() ?: run {
+        val (editor, _) = event.quarkdownContext() ?: run {
             event.presentation.isEnabledAndVisible = false
             return
         }
-        val block = findBlock(file, event.getData(TableActionKeys.TABLE_OFFSET))
+        val block = event.currentTable(editor)
         val columnIndex = event.getData(TableActionKeys.COLUMN_INDEX)
         event.presentation.isEnabledAndVisible = block != null && columnIndex != null
         if (block != null && columnIndex != null) update(event, block, columnIndex)
@@ -388,11 +384,11 @@ abstract class SetColumnAlignmentAction(
 /** Group that only enables when a valid column is selected. */
 class TableColumnAlignmentActionsGroup : DefaultActionGroup() {
     override fun update(event: AnActionEvent) {
-        val (editor, file) = event.quarkdownContext() ?: run {
+        val (editor, _) = event.quarkdownContext() ?: run {
             event.presentation.isEnabledAndVisible = false
             return
         }
-        val block = findBlock(file, event.getData(TableActionKeys.TABLE_OFFSET))
+        val block = event.currentTable(editor)
         event.presentation.isEnabledAndVisible = block != null && event.getData(TableActionKeys.COLUMN_INDEX) != null
     }
 
@@ -403,7 +399,7 @@ class TableColumnAlignmentActionsGroup : DefaultActionGroup() {
  * Re-aligns the whole table (pads every cell to a common column width).
  *
  * Placed at the far left of both the row and column floating toolbars; it only needs
- * the [TableActionKeys.TABLE_OFFSET] and works regardless of the clicked row/column.
+ * the [TableActionKeys.TABLE] snapshot and works regardless of the clicked row/column.
  */
 class FormatTableAction : AnAction(
     QuarkdownBundle.message("quarkdown.table.format"),
@@ -411,8 +407,8 @@ class FormatTableAction : AnAction(
     null
 ) {
     override fun actionPerformed(event: AnActionEvent) {
-        val (editor, file) = event.quarkdownContext() ?: return
-        val block = findBlock(file, event.getData(TableActionKeys.TABLE_OFFSET)) ?: return
+        val (editor, _) = event.quarkdownContext() ?: return
+        val block = event.currentTable(editor) ?: return
         runWriteAction {
             executeCommand(editor.project) {
                 QuarkdownTableModificationUtils.formatTable(editor.project, editor.document, block)
@@ -421,11 +417,11 @@ class FormatTableAction : AnAction(
     }
 
     override fun update(event: AnActionEvent) {
-        val (editor, file) = event.quarkdownContext() ?: run {
+        val (editor, _) = event.quarkdownContext() ?: run {
             event.presentation.isEnabledAndVisible = false
             return
         }
-        val block = findBlock(file, event.getData(TableActionKeys.TABLE_OFFSET))
+        val block = event.currentTable(editor)
         event.presentation.isEnabledAndVisible = block != null
     }
 

@@ -326,13 +326,16 @@ object QuarkdownTableModificationUtils {
             caretModel.removeSecondaryCarets()
             var primarySet = false
             for (i in block.lines.indices) {
-                val ranges = cellRanges(block, i)
-                if (column >= ranges.size) continue
-                val (cellStart, cellEnd) = ranges[column]
-                val start = if (withBorders) cellStart - 1 else cellStart
-                val end = if (withBorders) cellEnd + 1 else cellEnd
-                if (start < block.lineStarts[i] || end > block.lineStarts[i] + block.lines[i].length) continue
+                val (cellStart, cellEnd) = cellRanges(block, i).getOrNull(column) ?: continue
+                val line = block.lines[i]
+                val offset = block.lineStarts[i]
+                // Outer pipes are optional. Only extend the selection over an actual delimiter.
+                val start = if (withBorders && line.getOrNull(cellStart - offset - 1) == '|') cellStart - 1 else cellStart
+                val end = if (withBorders && line.getOrNull(cellEnd - offset) == '|') cellEnd + 1 else cellEnd
                 if (!primarySet) {
+                    // The last added caret becomes primary. Move it out of the previous row
+                    // before adding the secondary carets for the next column.
+                    caretModel.currentCaret.moveToOffset(start)
                     caretModel.currentCaret.setSelection(start, end)
                     primarySet = true
                 } else {
@@ -377,8 +380,9 @@ object QuarkdownTableModificationUtils {
         val line = block.lines[lineIndex]
         val lineStart = block.lineStarts[lineIndex]
         val ranges = mutableListOf<Pair<Int, Int>>()
-        var i = 0
-        if (line.startsWith("|")) i = 1
+        var i = line.indexOfFirst { !it.isWhitespace() }
+        if (i < 0) return emptyList()
+        if (line[i] == '|') i++
         var colStart = lineStart + i
         while (i < line.length) {
             val pipe = line.indexOf('|', i)
