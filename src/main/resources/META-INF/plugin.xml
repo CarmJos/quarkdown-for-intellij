@@ -146,6 +146,13 @@
         <colorSettingsPage
                 implementation="cc.carm.plugin.intellij.quarkdown.lang.highlighter.QuarkdownColorSettingsPage"/>
 
+        <editorActionHandler action="EditorTab" implementationClass="cc.carm.plugin.intellij.quarkdown.lang.list.ListIndentHandler"/>
+        <editorActionHandler action="EditorUnindentSelection" implementationClass="cc.carm.plugin.intellij.quarkdown.lang.list.ListOutdentHandler"/>
+        <editorActionHandler action="EditorDeleteLine" implementationClass="cc.carm.plugin.intellij.quarkdown.lang.list.ListDeleteHandler"/>
+        <editorActionHandler action="EditorCut" implementationClass="cc.carm.plugin.intellij.quarkdown.lang.list.ListDeleteHandler"/>
+        <editorActionHandler action="EditorDelete" implementationClass="cc.carm.plugin.intellij.quarkdown.lang.list.ListDeleteHandler"/>
+        <editorActionHandler action="EditorBackSpace" implementationClass="cc.carm.plugin.intellij.quarkdown.lang.list.ListDeleteHandler"/>
+
         <!-- Language commenter (Ctrl+/) -->
         <lang.commenter
                 language="Quarkdown"

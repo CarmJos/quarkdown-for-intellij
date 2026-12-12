@@ -1,6 +1,7 @@
 package cc.carm.plugin.intellij.quarkdown.lang
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
+import cc.carm.plugin.intellij.quarkdown.lang.list.ListEditing
 import com.intellij.codeInsight.editorActions.enter.EnterHandlerDelegate
 import com.intellij.codeInsight.editorActions.enter.EnterHandlerDelegateAdapter
 import com.intellij.openapi.actionSystem.DataContext
@@ -34,7 +35,11 @@ class QuarkdownEnterHandlerDelegate : EnterHandlerDelegateAdapter() {
         originalHandler: EditorActionHandler?
     ): EnterHandlerDelegate.Result {
         if (file.fileType != QuarkdownFileType.INSTANCE) return EnterHandlerDelegate.Result.Continue
-        if (!currentLineEndsWithBackslash(editor)) return EnterHandlerDelegate.Result.Continue
+        if (!currentLineEndsWithBackslash(editor)) {
+            if (!ListEditing.enter(editor, caretOffset.get())) return EnterHandlerDelegate.Result.Continue
+            caretOffset.set(editor.caretModel.offset)
+            return EnterHandlerDelegate.Result.Stop
+        }
 
         // The default handler will insert "\n" and any indentation it deems fit.
         // We let it run (Default), then post-process to replace the indentation with
