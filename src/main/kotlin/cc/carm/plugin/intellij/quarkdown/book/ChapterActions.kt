@@ -37,8 +37,8 @@ internal object ChapterWriter {
     fun move(project: Project, page: BookPage, item: BookElement, target: BookElement) {
         val move = SectionEdits.move(page, item, target) ?: return
         val file = BookService.get(project).current.files[page.path]?.takeIf { it.isValid } ?: return
-        val editor = FileEditorManager.getInstance(project).openTextEditor(OpenFileDescriptor(project, file, item.start), true)
-            ?: return
+        OpenFileDescriptor(project, file, item.start).navigate(true)
+        val editor = FileEditorManager.getInstance(project).selectedTextEditor ?: return
         if (apply(editor, page, move.change, message("qd.chapter.move"))) {
             editor.caretModel.moveToOffset(move.caret)
             editor.scrollingModel.scrollToCaret(ScrollType.MAKE_VISIBLE)
