@@ -415,6 +415,11 @@
     </extensions>
 
     <actions>
+        <action id="Quarkdown.NewProject"
+                class="cc.carm.plugin.intellij.quarkdown.project.NewQuarkdownProjectAction">
+            <add-to-group group-id="NewGroup" anchor="last"/>
+        </action>
+
         <action id="Quarkdown.NewDocument"
                 class="cc.carm.plugin.intellij.quarkdown.action.CreateDocumentAction">
             <add-to-group group-id="NewGroup" anchor="last"/>
