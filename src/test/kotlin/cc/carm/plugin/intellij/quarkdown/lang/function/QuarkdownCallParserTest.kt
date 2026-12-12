@@ -6,6 +6,17 @@ import org.junit.Test
 class QuarkdownCallParserTest {
 
     @Test
+    fun `body detection handles CRLF and tab indentation but skips blank lines`() {
+        for (line in listOf("\n", "\r\n")) {
+            fun hasBody(next: String) = QuarkdownCallParser.parseCall(".footer$line$next", 0)!!.hasBodyArgument
+            assertTrue(hasBody("    Running text"))
+            assertTrue(hasBody("\tNumber"))
+            assertFalse(hasBody("    $line# Chapter"))
+            assertFalse(hasBody(" Unindented"))
+        }
+    }
+
+    @Test
     fun `parses positional arguments`() {
         val text = ".multiply {6} {3}"
         val call = QuarkdownCallParser.parseCall(text, 0)!!
