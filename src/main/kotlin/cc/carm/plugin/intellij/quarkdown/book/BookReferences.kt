@@ -11,6 +11,7 @@ internal data class ReferenceField(
     val end: Int,
     val prefix: String,
     val closed: Boolean,
+    val otherKeys: Set<String> = emptySet(),
 )
 
 internal object BookReferences {
@@ -28,7 +29,14 @@ internal object BookReferences {
         while (end < text.length && text[end] != '}' && text[end] != '\n' &&
             (function != "cite" || text[end] != ',')) end++
         val closed = text.getOrNull(end) == '}' || text.getOrNull(end) == ','
-        return ReferenceField(function, offset - prefix.length, end, prefix, closed)
+        val others = if (function == "cite") {
+            val previous = raw.substringBeforeLast(',', "")
+            var stop = end
+            while (stop < text.length && text[stop] != '}' && text[stop] != '\n' && stop - end < 2048) stop++
+            val following = if (text.getOrNull(end) == ',') text.subSequence(end, stop) else ""
+            (previous + following).split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        } else emptySet()
+        return ReferenceField(function, offset - prefix.length, end, prefix, closed, others)
     }
 
     fun replacement(text: String, start: Int, end: Int, id: String, function: String = "ref"): SourceChange {

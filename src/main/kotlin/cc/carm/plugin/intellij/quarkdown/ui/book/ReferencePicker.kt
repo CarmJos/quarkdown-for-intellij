@@ -24,7 +24,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.ValidationInfo
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.ui.ColoredListCellRenderer
@@ -246,7 +245,7 @@ private class ReferencePicker(
         app.executeOnPooledThread {
             val icon = LocalThumbnail.load(path, width, height) ?: return@executeOnPooledThread
             app.invokeLater({
-                if (!Disposer.isDisposed(disposable) && chosen === item) {
+                if (!isDisposed && chosen === item) {
                     preview.removeAll()
                     preview.add(JBLabel(icon, SwingConstants.CENTER))
                     preview.revalidate()
