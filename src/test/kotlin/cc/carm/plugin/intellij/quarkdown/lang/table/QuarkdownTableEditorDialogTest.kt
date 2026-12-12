@@ -421,6 +421,20 @@ class QuarkdownTableEditorDialogTest : BasePlatformTestCase() {
     // Grid editing
     // ------------------------------------------------------------------
 
+    fun testSpreadsheetPasteSortAndTranspose() {
+        val dialog = TableEditorDialog(project)
+        dialog.loadMarkdownTable(parseMarkdown(plainTable), null, "")
+        assertTrue(dialog.pasteCells(1, 1, listOf(listOf("20", "first"), listOf("2", "second"))))
+        assertEquals(3, dialog.getColumnCountForTest())
+        assertEquals(listOf("PC", "20", "first"), dialog.getGridRowsForTest()[1])
+        dialog.sortColumn(1, descending = false)
+        assertEquals("second", dialog.getGridRowsForTest()[1][2])
+        dialog.transpose()
+        assertEquals(listOf("IP Address", "2", "20"), dialog.getGridRowsForTest()[1])
+        assertFalse(dialog.pasteCells(1, DelimitedTable.MAX_COLUMNS, listOf(listOf("x"))))
+        assertEquals(3, dialog.getColumnCountForTest())
+    }
+
     fun `test grid edits are reflected in output`() {
         val dialog = TableEditorDialog(project)
         dialog.loadMarkdownTable(parseMarkdown(plainTable), null, "")

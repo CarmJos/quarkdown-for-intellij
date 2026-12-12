@@ -1,6 +1,7 @@
 package cc.carm.plugin.intellij.quarkdown.action.image
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
+import cc.carm.plugin.intellij.quarkdown.action.table.SpreadsheetImport
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Editor
@@ -84,9 +85,13 @@ class ImageDropHandler : FileDropHandler, EditorDropHandler {
         val editor = e.editor ?: return false
         if (editor.isViewer) return false
 
-        // Only handle drops in Quarkdown (.qd) files
         val docFile = FileDocumentManager.getInstance().getFile(editor.document) ?: return false
         if (docFile.fileType !is QuarkdownFileType) return false
+        val sheet = e.files.singleOrNull()?.takeIf(SpreadsheetImport::supports)
+        if (sheet != null) {
+            withContext(Dispatchers.EDT) { SpreadsheetImport.file(editor, sheet) }
+            return true
+        }
 
         // Check if any dropped file is an image
         val imageFiles = e.files.filter { isImageFile(it) }
