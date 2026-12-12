@@ -1,6 +1,7 @@
 package cc.carm.plugin.intellij.quarkdown.lang
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
+import cc.carm.plugin.intellij.quarkdown.book.BookReferences
 import com.intellij.codeInsight.AutoPopupController
 import com.intellij.codeInsight.editorActions.TypedHandlerDelegate
 import com.intellij.openapi.editor.Editor
@@ -27,6 +28,9 @@ class QuarkdownTypedHandlerDelegate : TypedHandlerDelegate() {
         if (c == '.') {
             // Auto-popup the function-name completion as soon as `.` is typed.
             AutoPopupController.getInstance(project).scheduleAutoPopup(editor)
+        } else if (c == '{' || c == ',' || c == ' ') {
+            val field = BookReferences.fieldAt(editor.document.charsSequence, editor.caretModel.offset)
+            if (field != null && field.prefix.isEmpty()) AutoPopupController.getInstance(project).scheduleAutoPopup(editor)
         } else if (c.isLetter()) {
             // If the user is typing a function name after `.` (e.g. `.cen`), keep the
             // auto-popup active even if it was cancelled/closed on the bare dot.
