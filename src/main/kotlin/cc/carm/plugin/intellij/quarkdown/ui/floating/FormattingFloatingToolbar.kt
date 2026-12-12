@@ -1,5 +1,6 @@
 package cc.carm.plugin.intellij.quarkdown.ui.floating
 
+import cc.carm.plugin.intellij.quarkdown.ui.focus.writingFocus
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
 import cc.carm.plugin.intellij.quarkdown.lang.function.QuarkdownCallParser
 import cc.carm.plugin.intellij.quarkdown.ui.QuarkdownActionToolbarUtils
@@ -117,7 +118,7 @@ class FormattingFloatingToolbar(
         return isNonProseContext(editor.document.immutableCharSequence, offset)
     }
 
-    fun isEnabled(): Boolean = true
+    fun isEnabled(): Boolean = !editor.writingFocus
 
     fun isShown(): Boolean = hint?.isVisible == true
 
