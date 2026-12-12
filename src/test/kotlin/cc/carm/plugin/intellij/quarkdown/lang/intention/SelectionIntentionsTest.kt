@@ -5,6 +5,7 @@ import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
 import cc.carm.plugin.intellij.quarkdown.lang.QuarkdownSource
 import cc.carm.plugin.intellij.quarkdown.lang.function.SelectionEdits
 import com.intellij.codeInsight.template.TemplateManager
+import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.command.WriteCommandAction
 
 class SelectionIntentionsTest : QuarkdownEditorTestCase() {
@@ -40,6 +41,32 @@ class SelectionIntentionsTest : QuarkdownEditorTestCase() {
         assertEquals(".ref {section}", myFixture.editor.document.text)
         assertEquals("section", myFixture.editor.selectionModel.selectedText)
         assertNotNull(TemplateManager.getInstance(project).getActiveTemplate(myFixture.editor))
+    }
+
+    fun testAuthoringTemplatesExpandToUsableQuarkdown() {
+        val expansions = mapOf(
+            "qdvar" to ".var {myValue} {Text}\n\n.myValue",
+            "qdsection" to "# Title {#section}\n\n",
+            "qdrow" to ".row gap:{1cm}\n    Left\n\n    Right",
+            "qdcolumn" to ".column gap:{1cm}\n    Top\n\n    Bottom",
+            "qdcolumns" to ".pageformat columns:{2}\n\n",
+            "qdimage" to "![Description](assets/figure.png \"Figure\") {#figure}",
+            "qdtable" to "| Name | Value |\n| :--- | ---: |\n| A | 1 |",
+            "qdrows" to ".tablebyrows {\n    - Name\n    - Value\n}\n    - - A\n      - 1",
+            "qdeq" to "$ E = mc^2 $",
+            "qdinclude" to ".include {chapters/chapter.qd}",
+            "qdcall" to ".uppercase {Text}",
+        )
+        val templates = TemplateManager.getInstance(project)
+        for ((name, expected) in expansions) {
+            myFixture.configureByText(QuarkdownFileType.INSTANCE, "$name<caret>")
+            WriteCommandAction.runWriteCommandAction(project) {
+                templates.startTemplate(myFixture.editor, '\t')
+            }
+            assertEquals(name, expected, myFixture.editor.document.text)
+            assertTrue(name, myFixture.editor.selectionModel.hasSelection())
+            myFixture.performEditorAction(IdeActions.ACTION_EDITOR_ESCAPE)
+        }
     }
 
     fun testTemplateIsDisabledInFencedCode() {
