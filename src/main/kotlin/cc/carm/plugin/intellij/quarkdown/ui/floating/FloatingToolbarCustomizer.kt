@@ -70,6 +70,10 @@ class FloatingToolbarCustomizer private constructor() {
             }
         }
 
+        internal fun hide(editor: Editor) {
+            toolbars[editor]?.scheduleHide()
+        }
+
         private fun installForEditor(editor: Editor) {
             if (editor.editorKind != EditorKind.MAIN_EDITOR) return
             if (toolbars.containsKey(editor)) return

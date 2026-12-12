@@ -1,5 +1,6 @@
 ﻿package cc.carm.plugin.intellij.quarkdown.lang.table
 
+import cc.carm.plugin.intellij.quarkdown.ui.focus.writingFocus
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableModificationUtils.TableBlock
 import cc.carm.plugin.intellij.quarkdown.settings.QuarkdownSettings
@@ -61,7 +62,13 @@ internal class QuarkdownTableEditorProvider(
         }
     }
 
+    fun refreshEditor(editor: Editor) {
+        if (editor.writingFocus) editors.remove(editor)?.let(Disposer::dispose)
+        else if (QuarkdownSettings.getInstance(project).state.showTableHandles) attach(editor)
+    }
+
     private fun attach(editor: Editor) {
+        if (editor.writingFocus) return
         if (editor.project !== project || editor.isDisposed || editor.editorKind != EditorKind.MAIN_EDITOR) return
         if (editor in editors || FileDocumentManager.getInstance().getFile(editor.document)?.fileType !is QuarkdownFileType) return
         val handles = TableHandles(editor, scope)

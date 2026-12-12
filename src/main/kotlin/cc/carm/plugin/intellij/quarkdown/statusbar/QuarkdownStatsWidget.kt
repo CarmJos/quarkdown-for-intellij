@@ -3,6 +3,7 @@ package cc.carm.plugin.intellij.quarkdown.statusbar
 import cc.carm.plugin.intellij.quarkdown.QuarkdownBundle
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
 import cc.carm.plugin.intellij.quarkdown.statusbar.QuarkdownStatsParser.Stats
+import cc.carm.plugin.intellij.quarkdown.ui.focus.writingFocus
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.event.DocumentEvent
@@ -77,18 +78,19 @@ class QuarkdownStatsWidget(project: Project) : EditorBasedWidget(project) {
                 cachedStats = QuarkdownStatsParser.computeStats(document.text)
                 cachedModCount = document.modificationStamp
             }
-            return QuarkdownBundle.message(
+            val stats = QuarkdownBundle.message(
                 "quarkdown.statusbar.stats.text",
                 cachedStats.wordCount,
                 cachedStats.paragraphCount,
                 cachedStats.cjkCharCount
             )
+            return if (editor.writingFocus) QuarkdownBundle.message("qd.focus.active", stats) else stats
         }
 
         override fun getAlignment(): Float = Component.CENTER_ALIGNMENT
 
         override fun getTooltipText(): String =
-            QuarkdownBundle.message("quarkdown.statusbar.stats.tooltip")
+            QuarkdownBundle.message(if (getEditor()?.writingFocus == true) "qd.focus.hint" else "quarkdown.statusbar.stats.tooltip")
     }
 
     override fun ID(): String = QuarkdownStatsWidgetFactory.ID

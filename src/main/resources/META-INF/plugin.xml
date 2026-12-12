@@ -553,6 +553,7 @@
             <action id="Quarkdown.OpenBook" class="cc.carm.plugin.intellij.quarkdown.ui.book.OpenBookAction"/>
             <action id="Quarkdown.InsertReference" class="cc.carm.plugin.intellij.quarkdown.ui.book.InsertReferenceAction"/>
             <action id="Quarkdown.InsertCitation" class="cc.carm.plugin.intellij.quarkdown.ui.book.InsertCitationAction"/>
+            <action id="Quarkdown.WritingFocus" class="cc.carm.plugin.intellij.quarkdown.ui.focus.WritingFocusAction"/>
             <action id="Quarkdown.PageSetup" class="cc.carm.plugin.intellij.quarkdown.project.PageSetupAction"/>
             <action id="Quarkdown.NewBuildProfile" class="cc.carm.plugin.intellij.quarkdown.lang.preview.NewBuildProfileAction"/>
             <action id="Quarkdown.CheckEnvironment" class="cc.carm.plugin.intellij.quarkdown.settings.CheckEnvironmentAction">
