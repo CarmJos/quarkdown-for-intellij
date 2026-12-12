@@ -15,7 +15,20 @@ internal data class WordStats(val words: Int = 0, val cjk: Int = 0) {
         private val metadata = setOf("var", "docname", "docauthor", "doclang", "doctype", "ref", "cite",
             "include", "includeall", "subdocument", "bibliography", "read", "pageformat", "theme", "font")
 
-        fun count(page: BookPage): WordStats {
+        fun count(page: BookPage): WordStats = countProse(prose(page))
+
+        /** Disjoint top-level sections, with nested headings counted with their parent. */
+        fun sections(page: BookPage): List<Pair<BookElement, WordStats>> {
+            val level = page.headings.minOfOrNull { it.level } ?: return emptyList()
+            val headings = page.headings.filter { it.level == level }
+            val value = prose(page)
+            return headings.mapIndexed { index, heading ->
+                val end = headings.getOrNull(index + 1)?.start ?: value.length
+                heading to countProse(value.substring(heading.start, end))
+            }
+        }
+
+        private fun prose(page: BookPage): String {
             val source = page.source
             val chars = source.visible.toCharArray()
             fun omit(start: Int, end: Int) {
@@ -28,7 +41,7 @@ internal data class WordStats(val words: Int = 0, val cjk: Int = 0) {
             }
             page.links.forEach { omit(it.start, it.end + (it.fragment?.length?.plus(1) ?: 0)) }
             label.findAll(source.visible).forEach { omit(it.range.first, it.range.last + 1) }
-            return countProse(chars.concatToString())
+            return chars.concatToString()
         }
 
         fun countProse(text: String): WordStats {
