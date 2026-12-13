@@ -1,7 +1,15 @@
 package cc.carm.plugin.intellij.quarkdown.lang.table
 
 import cc.carm.plugin.intellij.quarkdown.action.table.TableEditorDialog
+import com.intellij.openapi.ide.CopyPasteManager
+import com.intellij.openapi.util.SystemInfo
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
+import java.awt.event.ActionEvent
+import javax.swing.JComponent
+import javax.swing.JTable
+import javax.swing.KeyStroke
 
 /**
  * Verifies the table editor dialog: grid round-trips, caption/id handling, and the
@@ -420,6 +428,47 @@ class QuarkdownTableEditorDialogTest : BasePlatformTestCase() {
     // ------------------------------------------------------------------
     // Grid editing
     // ------------------------------------------------------------------
+
+    fun testGridShortcutsRoundTripSelectionAndPreserveNeighboringCells() {
+        val dialog = TableEditorDialog(project)
+        dialog.loadMarkdownTable(parseMarkdown(plainTable), null, "")
+        val grid = dialog.preferredFocusedComponent as JTable
+        val clipboard = CopyPasteManager.getInstance()
+        fun press(letter: String) {
+            val key = KeyStroke.getKeyStroke((if (SystemInfo.isMac) "meta " else "ctrl ") + letter)
+            val id = grid.getInputMap(JComponent.WHEN_FOCUSED).get(key)
+            grid.actionMap.get(id).actionPerformed(ActionEvent(grid, ActionEvent.ACTION_PERFORMED, letter))
+        }
+        try {
+            grid.changeSelection(1, 0, false, false)
+            clipboard.setContents(StringSelection("West\t20\r\nMarket\t56\r\n"))
+            press("V")
+            assertEquals(listOf("Market", "56"), dialog.getGridRowsForTest()[2])
+            grid.setRowSelectionInterval(1, 2)
+            grid.setColumnSelectionInterval(0, 1)
+            press("C")
+            assertEquals("West\t20\nMarket\t56", clipboard.getContents<String>(DataFlavor.stringFlavor))
+            for (cell in listOf("Ferry, rail", "A;B", "1,234", "Two\nlines", "He said \"hello\"")) {
+                grid.setValueAt(cell, 1, 0)
+                grid.changeSelection(1, 0, false, false)
+                press("C")
+                grid.changeSelection(2, 0, false, false)
+                press("V")
+                assertEquals(listOf(cell, "56"), dialog.getGridRowsForTest()[2])
+            }
+            grid.setValueAt("City, river", 1, 0)
+            grid.setValueAt("Ferry, rail", 2, 0)
+            grid.setRowSelectionInterval(1, 2)
+            grid.setColumnSelectionInterval(0, 0)
+            press("C")
+            grid.changeSelection(1, 0, false, false)
+            press("V")
+            assertEquals(listOf("City, river", "20"), dialog.getGridRowsForTest()[1])
+            assertEquals(listOf("Ferry, rail", "56"), dialog.getGridRowsForTest()[2])
+        } finally {
+            dialog.close(1)
+        }
+    }
 
     fun testSpreadsheetPasteSortAndTranspose() {
         val dialog = TableEditorDialog(project)

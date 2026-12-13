@@ -200,7 +200,9 @@ class TableEditorDialog(
         panel.add(createOperationsToolbar(), "growx")
         panel.add(scrollPane, "grow, push, height 108:220")
         panel.add(JBLabel(QuarkdownBundle.message("qd.sheet.hint")).apply {
-            foreground = JBColor.namedColor("Label.infoForeground", JBColor(0x535961, 0xA8ADBD))
+            labelFor = grid
+            grid.accessibleContext.accessibleName = title
+            grid.accessibleContext.accessibleDescription = text
         }, "gapbottom 6")
         panel.add(metaRow, "growx")
         panel.add(captionWarning, "growx")
@@ -792,7 +794,8 @@ class TableEditorDialog(
 
     private fun pasteFromClipboard() {
         val raw = CopyPasteManager.getInstance().getContents<String>(DataFlavor.stringFlavor) ?: return
-        val data = DelimitedTable.detect(raw, explicit = true) ?: DelimitedTable.parse(raw, '\t')
+        // A single cell such as "1,234" must not overwrite its neighbor. Only infer CSV from a matrix.
+        val data = DelimitedTable.detect(raw) ?: DelimitedTable.parse(raw, '\t')
         if (data == null || !pasteCells(grid.selectedRow.coerceAtLeast(0), grid.selectedColumn.coerceAtLeast(0), data)) {
             setErrorText(QuarkdownBundle.message("qd.sheet.invalid"))
         }
