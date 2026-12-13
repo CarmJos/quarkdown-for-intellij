@@ -18,7 +18,7 @@ internal object DelimitedTable {
 
     /** Conservative automatic detection. A single line of commas is usually prose or code. */
     fun detect(raw: String, explicit: Boolean = false): List<List<String>>? {
-        if (raw.isBlank() || raw.length > MAX_BYTES) return null
+        if (raw.length > MAX_BYTES || raw.isBlank()) return null
         for (delimiter in listOf('\t', ',', ';')) {
             if (delimiter !in raw) continue
             val rows = parse(raw, delimiter) ?: continue
@@ -82,7 +82,9 @@ internal object DelimitedTable {
 
     fun toTsv(matrix: List<List<String>>): String = matrix.joinToString("\n") { row ->
         row.joinToString("\t") { cell ->
-            if (cell.isEmpty() && row.size == 1 || cell.any { it in "\t\n\r\"" }) {
+            // One-column TSV has no tab marker. Quote ambiguous values so it cannot be mistaken for CSV.
+            val single = row.size == 1 && (cell.isEmpty() || matrix.size > 1 && cell.any { it == ',' || it == ';' })
+            if (single || cell.any { it in "\t\n\r\"" }) {
                 "\"" + cell.replace("\"", "\"\"") + "\""
             } else cell
         }
