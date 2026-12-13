@@ -8,9 +8,9 @@
 [IntelliJ Platform SDK]: https://plugins.jetbrains.com/docs/intellij/welcome.html
 [Gradle IntelliJ Plugin]: https://plugins.jetbrains.com/docs/intellij/tools-gradle-intellij-plugin.html
 
-# Contributing to Quarkdown for IntelliJ
+# Contributing to **Quarkdown for IntelliJ**
 
-Thanks for your interest in contributing to Quarkdown for IntelliJ, the IntelliJ IDEA plugin that brings
+Thanks for your interest in contributing to **Quarkdown for IntelliJ**, the IntelliJ IDEA plugin that brings
 [Quarkdown] language support to the JetBrains IntelliJ Platform!
 
 All types of contributions are encouraged and valued.
