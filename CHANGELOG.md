@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
 - `feat(editor)` Continue tasks and numbered lists, indent subtrees, extract variables, wrap selections and expand twelve live templates.
 - `feat(functions)` Use Alt+Enter to name arguments, convert them back to positional form, split or join lines and insert missing required parameters.
 - `feat(format)` Reformat Quarkdown with project-level rules, a side-by-side example and optional CJK spacing.
@@ -180,8 +182,9 @@ After two rounds of pre-release iterations, this version brings a mature, battle
 
 - `feat` initial release: Quarkdown syntax support for IntelliJ IDEA
 
-[Unreleased]: https://github.com/CarmJos/quarkdown-for-intellij/compare/1.3.3...HEAD
-[1.3.3]: https://github.com/CarmJos/quarkdown-for-intellij/compare/1.3.2...1.3.3
+[Unreleased]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.3.3...v1.4.0
+[1.3.3]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/CarmJos/quarkdown-for-intellij/compare/v1.2.1...v1.3.0
