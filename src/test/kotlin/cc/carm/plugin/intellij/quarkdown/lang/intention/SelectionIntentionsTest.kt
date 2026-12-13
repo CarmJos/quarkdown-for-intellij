@@ -20,6 +20,11 @@ class SelectionIntentionsTest : QuarkdownEditorTestCase() {
         assertEquals(header + ".var {fruit} {Apple}\n\n.fruit or .fruit?" + tail, result)
     }
 
+    fun testExtractPrefersSelectionOverOverlappingMatches() {
+        val source = QuarkdownSource("a a a a a a a")
+        assertEquals(listOf(0, 6, 10), SelectionEdits.occurrences(source, 6, 9))
+    }
+
     fun testVariableNameDoesNotShadowAnotherUse() {
         val source = QuarkdownSource("Apple\n.var {fruit} {pear}\n.uppercase {A}")
         for (bad in listOf("fruit", "FRUIT", "123", "a-b", "uppercase")) {
