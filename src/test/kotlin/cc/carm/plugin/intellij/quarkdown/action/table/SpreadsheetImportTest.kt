@@ -6,6 +6,10 @@ import cc.carm.plugin.intellij.quarkdown.action.EditorInsertion
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.editor.actionSystem.EditorActionManager
 import com.intellij.openapi.util.Disposer
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.Transferable
+import java.awt.datatransfer.UnsupportedFlavorException
+import java.awt.image.BufferedImage
 import java.nio.file.Files
 
 class SpreadsheetImportTest : QuarkdownEditorTestCase() {
@@ -61,11 +65,63 @@ class SpreadsheetImportTest : QuarkdownEditorTestCase() {
 
     fun testPlainPasteAndFencedCodeUsePlatformHandler() {
         myFixture.configureByText(QuarkdownFileType.INSTANCE, "```\n<caret>sample\n```")
-        assertFalse(SpreadsheetImport.paste(myFixture.editor, "a\tb\nc\td"))
-        assertFalse(SpreadsheetImport.paste(myFixture.editor, "hello, there"))
+        assertEquals(SpreadsheetImport.Paste.TEXT, SpreadsheetImport.paste(myFixture.editor, "a\tb\nc\td"))
+        assertEquals(SpreadsheetImport.Paste.OTHER, SpreadsheetImport.paste(myFixture.editor, "hello, there"))
         com.intellij.openapi.ide.CopyPasteManager.getInstance().setContents(java.awt.datatransfer.StringSelection("code"))
         myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
         myFixture.checkResult("```\ncodesample\n```")
+    }
+
+    fun testLiteralCellsWinOverBitmapWhenPastingCode() {
+        val cells = "Name\tCount\nEast\t24"
+        val contents = object : Transferable {
+            override fun getTransferDataFlavors() = arrayOf(DataFlavor.stringFlavor, DataFlavor.imageFlavor)
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in transferDataFlavors
+            override fun getTransferData(flavor: DataFlavor): Any = when (flavor) {
+                DataFlavor.stringFlavor -> cells
+                DataFlavor.imageFlavor -> BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)
+                else -> throw UnsupportedFlavorException(flavor)
+            }
+        }
+        myFixture.configureByText(QuarkdownFileType.INSTANCE, "```\n<caret>\n```")
+        com.intellij.openapi.ide.CopyPasteManager.getInstance().setContents(contents)
+        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
+        myFixture.checkResult("```\n$cells\n```")
+    }
+
+    fun testSpreadsheetDoesNotOpenInsideLiteralOrArgument() {
+        for (input in listOf(
+            "---\nkey: <caret>value\n---\n",
+            "See `one <caret>two`.",
+            "<!-- TODO <caret> -->",
+            "$ x <caret>+ y $",
+            ".ref {<caret>}",
+            ".ref {ri<caret>ver}",
+            "[Link](<caret>example.qd)",
+            "![Photo](<caret>",
+            "```csv\n<caret>",
+            "<!-- draft <caret>",
+            ".ref {<caret>",
+            "[Web](https://example.com/<caret>)",
+            "```csv\n<selection>name,value\n1,2</selection>\n```",
+        )) {
+            myFixture.configureByText(QuarkdownFileType.INSTANCE, input)
+            assertTrue(input, SpreadsheetImport.prefersText(EditorInsertion(myFixture.editor)))
+        }
+    }
+
+    fun testSpreadsheetOfferedInProseAndAfterClosedExamples() {
+        for (input in listOf(
+            "<caret>",
+            "Plain text\n\n<caret>",
+            "[Link](https://example.org)\n<caret>",
+            "```\na,b\n```\n<caret>",
+            ".ref {river}<caret>",
+            "<!-- done -->\n<caret>",
+        )) {
+            myFixture.configureByText(QuarkdownFileType.INSTANCE, input)
+            assertFalse(input, SpreadsheetImport.prefersText(EditorInsertion(myFixture.editor)))
+        }
     }
 
     fun testHandlerChainAndDialog() {
