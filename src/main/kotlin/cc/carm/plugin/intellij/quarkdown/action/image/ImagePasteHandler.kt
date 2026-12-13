@@ -49,7 +49,13 @@ class ImagePasteHandler(
         // Some spreadsheet applications advertise both a bitmap and text. Prefer the editable cells.
         val clipboard = CopyPasteManager.getInstance()
         val text = clipboard.getContents<String>(DataFlavor.stringFlavor)
-        if (text != null && SpreadsheetImport.paste(editor, text)) return
+        if (text != null) {
+            when (SpreadsheetImport.paste(editor, text)) {
+                SpreadsheetImport.Paste.HANDLED -> return
+                SpreadsheetImport.Paste.TEXT -> return originalHandler.execute(editor, caret, dataContext)
+                SpreadsheetImport.Paste.OTHER -> Unit
+            }
+        }
 
         // 1. Check for image files in clipboard (e.g. copied from file explorer)
         val imageFiles = clipboard.getContents<List<*>>(DataFlavor.javaFileListFlavor).orEmpty()

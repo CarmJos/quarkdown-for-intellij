@@ -5,7 +5,9 @@ import cc.carm.plugin.intellij.quarkdown.action.AuthoringAction
 import cc.carm.plugin.intellij.quarkdown.action.EditorInsertion
 import cc.carm.plugin.intellij.quarkdown.action.authoringTask
 import cc.carm.plugin.intellij.quarkdown.action.editorMessage
+import cc.carm.plugin.intellij.quarkdown.lang.QuarkdownSource
 import cc.carm.plugin.intellij.quarkdown.lang.lexer.QuarkdownTokenTypes
+import cc.carm.plugin.intellij.quarkdown.lang.quarkdownSource
 import cc.carm.plugin.intellij.quarkdown.lang.table.DelimitedTable
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableByRows
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableParser
@@ -80,18 +82,39 @@ internal object SpreadsheetImport {
         return raw to (rows ?: return null)
     }
 
-    fun paste(editor: Editor, text: String): Boolean {
-        if (editor.isViewer || editor.caretModel.caretCount > 1 || !editor.document.isWritable) return false
-        if (!text.contains('\n') && !text.contains('\r')) return false
-        val iterator = editor.highlighter.createIterator(editor.caretModel.offset)
-        if (!iterator.atEnd() && iterator.tokenType in setOf(
-                QuarkdownTokenTypes.FENCED_CODE_CONTENT, QuarkdownTokenTypes.FENCED_CODE_LANGUAGE,
-                QuarkdownTokenTypes.CODE_CONTENT, QuarkdownTokenTypes.FUNCTION_PARAMS, QuarkdownTokenTypes.FRONT_MATTER_CONTENT
-            )
-        ) return false
-        val rows = DelimitedTable.detect(text) ?: return false
-        show(EditorInsertion(editor), text, rows)
-        return true
+    enum class Paste { OTHER, TEXT, HANDLED }
+
+    /** A spreadsheet may advertise both cells and a bitmap. Literal contexts need the cells as text. */
+    fun paste(editor: Editor, text: String): Paste {
+        if (!text.contains('\n') && !text.contains('\r')) return Paste.OTHER
+        val rows = DelimitedTable.detect(text) ?: return Paste.OTHER
+        if (editor.isViewer || editor.caretModel.caretCount > 1 || !editor.document.isWritable) return Paste.TEXT
+        val target = EditorInsertion(editor)
+        if (prefersText(target)) return Paste.TEXT
+        show(target, text, rows)
+        return Paste.HANDLED
+    }
+
+    // A link being edited may have an empty URL or no closing parenthesis yet.
+    private val linkPrefix = Regex("""][ \t]*\([^)]*$""")
+    private val argumentTokens = setOf(
+        QuarkdownTokenTypes.FUNCTION_PARAMS, QuarkdownTokenTypes.FUNCTION_BRACE_CLOSE, QuarkdownTokenTypes.ID_TAG,
+    )
+
+    internal fun prefersText(target: EditorInsertion): Boolean {
+        val doc = target.editor.document
+        // Give an unfinished fence or comment at EOF a character at the insertion point to classify.
+        val atEnd = target.start == doc.textLength
+        val source = if (atEnd) QuarkdownSource(doc.text + " ") else doc.quarkdownSource()
+        if (source.intersects(target.start, maxOf(target.start + 1, target.end))) return true
+        val lineStart = doc.getLineStartOffset(doc.getLineNumber(target.start))
+        if (linkPrefix.containsMatchIn(doc.charsSequence.subSequence(lineStart, target.start))) return true
+        if (atEnd && target.start == 0) return false
+        val iterator = target.editor.highlighter.createIterator(if (atEnd) target.start - 1 else target.start)
+        if (iterator.atEnd()) return false
+        val type = iterator.tokenType
+        return if (atEnd) type == QuarkdownTokenTypes.FUNCTION_BRACE_OPEN || type == QuarkdownTokenTypes.FUNCTION_PARAMS
+        else type in argumentTokens
     }
 
     private fun show(target: EditorInsertion, raw: String, rows: List<List<String>>) {
