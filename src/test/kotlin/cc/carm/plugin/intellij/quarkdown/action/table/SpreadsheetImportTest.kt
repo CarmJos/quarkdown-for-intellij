@@ -22,11 +22,41 @@ class SpreadsheetImportTest : QuarkdownEditorTestCase() {
         myFixture.configureByText(QuarkdownFileType.INSTANCE, "before<selection>selected</selection>after")
         val insertion = EditorInsertion(myFixture.editor)
         assertTrue(insertion.replace("Paste table", "| A |\n| - |", block = true))
-        myFixture.checkResult("before\n| A |\n| - |\nafter")
+        myFixture.checkResult("before\n\n| A |\n| - |\n\nafter")
         assertFalse(insertion.isCurrent)
         val changed = EditorInsertion(myFixture.editor)
         myFixture.editor.caretModel.moveToOffset(0)
         assertFalse(changed.isCurrent)
+    }
+
+    fun testImportBetweenTableCaptionAndProseKeepsBothBlocksSeparate() {
+        val first = "| X |\n| - |\n| 1 |\n\"Sample\" {#table}"
+        val following = "Notes below."
+        for (table in listOf("| A |\n| - |\n| 2 |", ".tablebyrows {\n    - A\n}\n    - - 2")) {
+            for (lines in 1..2) {
+                val gap = "\n".repeat(lines)
+                myFixture.configureByText(QuarkdownFileType.INSTANCE, "$first$gap<caret>$gap$following")
+                assertTrue(EditorInsertion(myFixture.editor).replace("Import", table, block = true))
+                myFixture.checkResult("$first\n\n$table<caret>\n\n$following")
+            }
+        }
+    }
+
+    fun testNoExtraSpaceAtDocumentEdgesOrInPlainText() {
+        val table = "| A |\n| - |"
+        for ((input, expected) in listOf(
+            "<caret>" to table,
+            "<caret>Next" to "$table\n\nNext",
+            "Before\n<caret>" to "Before\n\n$table",
+            "Before\n \n<caret>\n\t\nNext" to "Before\n \n$table\n\t\nNext",
+        )) {
+            myFixture.configureByText(QuarkdownFileType.INSTANCE, input)
+            assertTrue(EditorInsertion(myFixture.editor).replace("Import", table, block = true))
+            myFixture.checkResult(expected)
+        }
+        myFixture.configureByText(QuarkdownFileType.INSTANCE, "abc<caret>def")
+        assertTrue(EditorInsertion(myFixture.editor).replace("Plain text", "1\t2\n3\t4"))
+        myFixture.checkResult("abc1\t2\n3\t4def")
     }
 
     fun testPlainPasteAndFencedCodeUsePlatformHandler() {

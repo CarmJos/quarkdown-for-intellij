@@ -58,6 +58,28 @@ internal fun Project.editorMessage(@Nls content: String, type: NotificationType 
         .createNotification(content, type).notify(this)
 }
 
+/**
+ * Quarkdown can parse a block inserted right after a table caption as more caption text.
+ * Reuse blank lines on both sides of the insertion without consuming any existing whitespace.
+ */
+internal fun blockGap(source: CharSequence, offset: Int, before: Boolean): String {
+    val step = if (before) -1 else 1
+    val first = if (before) offset - 1 else offset
+    if (first !in source.indices) return ""
+    var i = first
+    var breaks = 0
+    while (i in source.indices && breaks < 2) {
+        when (source[i]) {
+            '\n' -> breaks++
+            ' ', '\t' -> Unit
+            else -> return "\n".repeat(2 - breaks)
+        }
+        i += step
+    }
+    // Even on a whitespace-only line, keep a new block at column zero.
+    return if (source[first] == '\n') "" else "\n"
+}
+
 /** An asynchronous chooser must not overwrite a selection made after it opened. */
 internal class EditorInsertion(val editor: Editor) {
     private val document = editor.document
@@ -76,8 +98,8 @@ internal class EditorInsertion(val editor: Editor) {
             return false
         }
         val source = document.charsSequence
-        val before = if (block && start > 0 && source[start - 1] != '\n') "\n" else ""
-        val after = if (block && end < source.length && source[end] != '\n') "\n" else ""
+        val before = if (block) blockGap(source, start, before = true) else ""
+        val after = if (block) blockGap(source, end, before = false) else ""
         var written = false
         val file = PsiDocumentManager.getInstance(project).getPsiFile(document) ?: return false
         WriteCommandAction.writeCommandAction(file).withName(command).run<RuntimeException> {
