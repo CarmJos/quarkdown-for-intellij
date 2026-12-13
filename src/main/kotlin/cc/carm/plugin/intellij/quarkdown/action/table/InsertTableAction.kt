@@ -2,6 +2,7 @@ package cc.carm.plugin.intellij.quarkdown.action.table
 
 import cc.carm.plugin.intellij.quarkdown.QuarkdownBundle
 import cc.carm.plugin.intellij.quarkdown.QuarkdownFileType
+import cc.carm.plugin.intellij.quarkdown.action.blockGap
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -47,9 +48,11 @@ class InsertTableAction : AnAction(
         WriteCommandAction.runWriteCommandAction(project) {
             val offset = editor.caretModel.offset
             val text = buildEmptyTable(rows, columns)
-            val content = if (offset > 0 && editor.document.charsSequence[offset - 1] != '\n') "\n$text" else text
-            editor.document.insertString(offset, content)
-            editor.caretModel.primaryCaret.moveToOffset(offset + content.length)
+            val source = editor.document.charsSequence
+            val before = blockGap(source, offset, before = true)
+            val after = if (offset == source.length) "\n" else blockGap(source, offset, before = false)
+            editor.document.insertString(offset, before + text + after)
+            editor.caretModel.primaryCaret.moveToOffset(offset + before.length + text.length + 1)
         }
     }
 
@@ -60,6 +63,6 @@ class InsertTableAction : AnAction(
         val body = List(dataRows) {
             "|" + List(columns) { "           " }.joinToString("|") + "|"
         }
-        return (listOf(header, separator) + body).joinToString("\n") + "\n"
+        return (listOf(header, separator) + body).joinToString("\n")
     }
 }
