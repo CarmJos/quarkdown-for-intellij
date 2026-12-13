@@ -11,6 +11,7 @@ import java.awt.datatransfer.Transferable
 import java.awt.datatransfer.UnsupportedFlavorException
 import java.awt.image.BufferedImage
 import java.nio.file.Files
+import javax.swing.JTable
 
 class SpreadsheetImportTest : QuarkdownEditorTestCase() {
     fun testQuotedRowsFromDroppedFileAndCharsetDetection() {
@@ -121,6 +122,35 @@ class SpreadsheetImportTest : QuarkdownEditorTestCase() {
         )) {
             myFixture.configureByText(QuarkdownFileType.INSTANCE, input)
             assertFalse(input, SpreadsheetImport.prefersText(EditorInsertion(myFixture.editor)))
+        }
+    }
+
+    fun testViewportRoundingKeepsMatchingColumnsEqual() {
+        // Vary both the spare pixels and the position of the short column, independent of font metrics.
+        for (short in 0..2) {
+            for (remainder in 0..2) {
+                val table = JTable(1, 3)
+                val columns = List(3) { table.columnModel.getColumn(it) }
+                columns.forEach { it.preferredWidth = 140 }
+                columns[short].preferredWidth = 24
+                val available = columns.sumOf { it.preferredWidth } + 300 + remainder
+                table.fillAvailableColumns(available)
+                val longColumns = columns.filterIndexed { index, _ -> index != short }
+                assertEquals(longColumns.first().width, longColumns.last().width)
+                assertEquals(available, columns.sumOf { it.width })
+                assertTrue(columns.all { it.width == it.preferredWidth })
+            }
+        }
+    }
+
+    fun testEqualColumnsLeaveIndivisiblePixelsUnusedAndKeepTheirSize() {
+        val table = JTable(1, 3)
+        val columns = List(3) { table.columnModel.getColumn(it) }
+        columns.forEach { it.preferredWidth = 80 }
+        for (available in listOf(302, 302, 260)) {
+            table.fillAvailableColumns(available)
+            assertEquals(listOf(100, 100, 100), columns.map { it.width })
+            assertEquals(300, columns.sumOf { it.preferredWidth })
         }
     }
 

@@ -209,8 +209,15 @@ internal fun JTable.fillAvailableColumns(available: Int) {
     val gap = available - columns.sumOf { it.preferredWidth }
     if (gap <= 0) return
     val extra = gap / columns.size
-    for ((i, column) in columns.withIndex()) {
-        column.preferredWidth += extra + if (i >= columns.size - gap % columns.size) 1 else 0
-        column.width = column.preferredWidth
+    var spare = gap % columns.size
+    // Round equal widths together. Smaller groups can use pixels left over by larger groups.
+    val groups = columns.groupBy { it.preferredWidth }.values.sortedByDescending { it.size }
+    for (group in groups) {
+        val bonus = if (spare >= group.size) 1 else 0
+        spare -= bonus * group.size
+        for (column in group) {
+            column.preferredWidth += extra + bonus
+            column.width = column.preferredWidth
+        }
     }
 }
