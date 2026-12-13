@@ -36,6 +36,16 @@ class ListEditingTest : QuarkdownEditorTestCase() {
         "3. top\n4. sub<caret>\n5. next"
     )
 
+    fun testShiftTabFindsPreviousPeerAcrossNestedItems() = edit(
+        "3. top\n   1. first\n      - nested\n   2. second<caret>\n4. next", IdeActions.ACTION_EDITOR_UNINDENT_SELECTION,
+        "3. top\n   1. first\n      - nested\n4. second<caret>\n5. next"
+    )
+
+    fun testShiftTabDoesNotContinuePastDifferentMarker() = edit(
+        "3. first\n- other\n  7. child<caret>", IdeActions.ACTION_EDITOR_UNINDENT_SELECTION,
+        "3. first\n- other\n1. child<caret>"
+    )
+
     fun testDeleteLineUpdatesPeers() = edit(
         "1. abc\n2. d<caret>ef\n3. ghi", IdeActions.ACTION_EDITOR_DELETE_LINE, "1. abc\n2. ghi"
     )

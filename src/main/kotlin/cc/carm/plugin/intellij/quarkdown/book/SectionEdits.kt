@@ -18,7 +18,7 @@ internal object SectionEdits {
         val entries = page.headings
         val first = entries.lastOrNull { it.start < heading.start && it.level < heading.level }?.start ?: -1
         val last = entries.firstOrNull { it.start > heading.start && it.level < heading.level }?.start ?: page.text.length
-        return entries.filter { it.start in (first + 1) until last && it.level == heading.level }
+        return entries.filter { it.start > first && it.start < last && it.level == heading.level }
     }
 
     /** Reorder sibling sections as whole units while keeping the receiving slots' trailing newlines. */

@@ -44,9 +44,11 @@ internal object SelectionEdits {
             while (true) {
                 i = source.text.indexOf(value, i)
                 if (i < 0) break
-                if ((i == start || (i + value.length <= start || i >= end)) && canExtract(source, i, i + value.length)) {
+                val matchEnd = i + value.length
+                val overlapsSelection = i != start && i < end && matchEnd > start
+                if (!overlapsSelection && canExtract(source, i, matchEnd)) {
                     add(i)
-                    i += value.length
+                    i = matchEnd
                 } else i++
             }
         }

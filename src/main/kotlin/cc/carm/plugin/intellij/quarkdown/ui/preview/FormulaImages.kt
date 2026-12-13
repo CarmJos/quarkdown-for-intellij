@@ -171,7 +171,8 @@ private class FormulaBrowser(root: File) : Disposable {
                 } finally {
                     g.dispose()
                 }
-                if ((frame.getRGB(3, 3) and 0xffffff) != marker) return@repeat
+                val frameMarker = frame.getRGB(3, 3) and 0xffffff
+                if (frameMarker != marker) return@repeat
                 val image = frame.getSubimage(0, HEADER, size.width, size.height)
                 val blank = image.getRGB(0, 0)
                 for (y in 0 until image.height) for (x in 0 until image.width) {

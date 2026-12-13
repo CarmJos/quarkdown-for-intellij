@@ -135,9 +135,10 @@ internal object ListEditing {
             var next = 1
             for (i in row - 1 downTo 0) {
                 val peer = ListItem.parse(line(doc, i)) ?: break
-                if (peer.columns > shifted.columns) continue
-                if (peer.columns == shifted.columns && peer.marker == shifted.marker) next = peer.number!! + 1
-                break
+                if (peer.columns <= shifted.columns) {
+                    if (peer.columns == shifted.columns && peer.marker == shifted.marker) next = peer.number!! + 1
+                    break
+                }
             }
             renumberFollowing(doc, row, shifted, next)
         }
