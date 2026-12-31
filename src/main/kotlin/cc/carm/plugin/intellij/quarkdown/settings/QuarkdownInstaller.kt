@@ -28,22 +28,22 @@ object QuarkdownInstaller {
     /** How long (ms) a fetched "latest version" stays valid before a re-fetch. */
     private const val VERSION_CACHE_TTL_MS = 10 * 60 * 1000L
 
-    private data class VersionCache(val version: String, val fetchedAt: Long)
+    private data class VersionCache(val tagName: String, val fetchedAt: Long)
 
     @Volatile
     private var versionCache: VersionCache? = null
 
-    /** The cached latest version, or `null` when it was never fetched (or expired). */
-    fun cachedLatestVersion(): String? = versionCache?.version
+    /** The last fetched release tag, including any leading `v`. */
+    fun cachedLatestVersion(): String? = versionCache?.tagName
 
     /**
-     * Returns the latest Quarkdown version string, or `null` when the request failed.
+     * Returns the original GitHub release tag, or `null` when the request failed.
      * The result is cached in memory; expired entries are re-fetched.
      */
     fun fetchLatestVersion(timeoutMs: Int = 15_000): String? {
         versionCache?.let { cached ->
             if (System.currentTimeMillis() - cached.fetchedAt < VERSION_CACHE_TTL_MS) {
-                return cached.version
+                return cached.tagName
             }
         }
         return try {
@@ -62,9 +62,9 @@ object QuarkdownInstaller {
                 logger.warn("Failed to fetch latest Quarkdown version: HTTP $code")
                 return null
             }
-            val version = parseTagName(body) ?: return null
-            versionCache = VersionCache(version, System.currentTimeMillis())
-            version
+            val tagName = parseTagName(body) ?: return null
+            versionCache = VersionCache(tagName, System.currentTimeMillis())
+            tagName
         } catch (e: Exception) {
             logger.warn("Failed to fetch latest Quarkdown version", e)
             null
@@ -72,14 +72,13 @@ object QuarkdownInstaller {
     }
 
     /**
-     * Downloads and extracts the Quarkdown distribution of [version] into [targetDir].
+     * Downloads and extracts the Quarkdown distribution for the original release tag [version] into [targetDir].
      *
      * @return the installation home directory (containing `bin/` and `lib/`), or
      *         `null` when the download or extraction failed.
      */
     fun downloadAndInstall(version: String, targetDir: File, timeoutMs: Int = 60_000): File? {
-        val asset = platformAssetName()
-        val url = "$DOWNLOAD_BASE/$version/$asset"
+        val url = downloadUrl(version)
         logger.info("Downloading Quarkdown $version from $url")
         return try {
             val connection = openConnection(url, timeoutMs)
@@ -123,6 +122,10 @@ object QuarkdownInstaller {
         }
     }
 
+    internal fun downloadUrl(tagName: String): String = "$DOWNLOAD_BASE/$tagName/${platformAssetName()}"
+
+    internal fun displayVersion(tagName: String): String = tagName.removePrefix("v")
+
     /** Asset name of the Quarkdown release zip for the current platform. */
     fun platformAssetName(): String = when {
         SystemInfo.isWindows -> "quarkdown-windows-x64.zip"
@@ -139,6 +142,6 @@ object QuarkdownInstaller {
     /** Extracts the `tag_name` field from the GitHub API response (JSON). */
     internal fun parseTagName(json: String): String? {
         val regex = Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"")
-        return regex.find(json)?.groupValues?.get(1)?.trimStart('v')?.takeIf { it.isNotBlank() }
+        return regex.find(json)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
     }
 }

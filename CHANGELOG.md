@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+- `fix(installer)` Preserve the leading `v` in GitHub release tags so Download & Install finds the Quarkdown CLI archive.
+
 ## [1.4.0] - 2026-12-13
 
 - `feat(editor)` Continue tasks and numbered lists, indent subtrees, extract variables, wrap selections and expand twelve live templates.

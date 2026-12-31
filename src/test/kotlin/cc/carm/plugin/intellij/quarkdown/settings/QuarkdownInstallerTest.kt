@@ -7,14 +7,28 @@ import org.junit.Test
 class QuarkdownInstallerTest {
 
     @Test
-    fun `parses tag name from GitHub API response`() {
-        val json = """{"tag_name":"v2.5.0","name":"Quarkdown 2.5.0"}"""
-        assertEquals("2.5.0", QuarkdownInstaller.parseTagName(json))
+    fun `download URL preserves the v prefix from the GitHub release tag`() {
+        val json = """{"tag_name":"v2.8.0","name":"Quarkdown 2.8.0"}"""
+        val tag = requireNotNull(QuarkdownInstaller.parseTagName(json))
+        assertEquals(
+            "https://github.com/iamgio/quarkdown/releases/download/v2.8.0/${QuarkdownInstaller.platformAssetName()}",
+            QuarkdownInstaller.downloadUrl(tag)
+        )
     }
 
     @Test
-    fun `strips leading v prefix`() {
-        assertEquals("1.0.0", QuarkdownInstaller.parseTagName("""{"tag_name":"v1.0.0"}"""))
+    fun `download URL leaves unprefixed release tags unchanged`() {
+        val tag = requireNotNull(QuarkdownInstaller.parseTagName("""{"tag_name":"2.8.0"}"""))
+        assertEquals(
+            "https://github.com/iamgio/quarkdown/releases/download/2.8.0/${QuarkdownInstaller.platformAssetName()}",
+            QuarkdownInstaller.downloadUrl(tag)
+        )
+    }
+
+    @Test
+    fun `displays release versions without the optional v prefix`() {
+        assertEquals("2.8.0", QuarkdownInstaller.displayVersion("v2.8.0"))
+        assertEquals("2.8.0", QuarkdownInstaller.displayVersion("2.8.0"))
     }
 
     @Test

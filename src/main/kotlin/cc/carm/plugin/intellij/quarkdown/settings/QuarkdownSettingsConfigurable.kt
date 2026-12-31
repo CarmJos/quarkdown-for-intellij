@@ -5,6 +5,7 @@ import cc.carm.plugin.intellij.quarkdown.lang.lsp.QuarkdownLspServerManager
 import cc.carm.plugin.intellij.quarkdown.lang.preview.QuarkdownCli
 import cc.carm.plugin.intellij.quarkdown.lang.preview.QuarkdownPreviewService
 import cc.carm.plugin.intellij.quarkdown.lang.table.QuarkdownTableEditorProvider
+import cc.carm.plugin.intellij.quarkdown.settings.QuarkdownInstaller.displayVersion
 import cc.carm.plugin.intellij.quarkdown.ui.math.FormulaPreviews
 import com.intellij.icons.AllIcons
 import com.intellij.ide.BrowserUtil
@@ -240,7 +241,7 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
         QuarkdownInstaller.cachedLatestVersion()?.let { cached ->
             showCheckResult(
                 true,
-                QuarkdownBundle.message("quarkdown.settings.installation.latest.cached", cached)
+                QuarkdownBundle.message("quarkdown.settings.installation.latest.cached", displayVersion(cached))
             )
         }
 
@@ -330,7 +331,7 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
     private fun showLatestVersion(latest: String?) {
         latestVersionLabel?.let {
             if (latest != null) {
-                it.text = QuarkdownBundle.message("quarkdown.settings.installation.latest", latest)
+                it.text = QuarkdownBundle.message("quarkdown.settings.installation.latest", displayVersion(latest))
             } else {
                 it.text = QuarkdownBundle.message("quarkdown.settings.installation.latest.failed")
             }
@@ -348,8 +349,8 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
         val chosen = com.intellij.openapi.fileChooser.FileChooser.chooseFile(descriptor, project, null)
         val targetDir = chosen?.toNioPath()?.toFile() ?: return
 
-        val version = QuarkdownInstaller.fetchLatestVersion()
-        if (version == null) {
+        val tagName = QuarkdownInstaller.fetchLatestVersion()
+        if (tagName == null) {
             Messages.showErrorDialog(
                 project,
                 QuarkdownBundle.message("quarkdown.settings.installation.download.version.failed"),
@@ -358,13 +359,14 @@ class QuarkdownSettingsConfigurable(private val project: Project) :
             return
         }
 
+        val version = displayVersion(tagName)
         installButton?.isEnabled = false
         installButton?.text = QuarkdownBundle.message("quarkdown.settings.installation.downloading")
 
         ProgressManager.getInstance().run(
             object : Task.Backgroundable(project, QuarkdownBundle.message("quarkdown.settings.installation.download.progress", version)) {
                 override fun run(indicator: com.intellij.openapi.progress.ProgressIndicator) {
-                    val home = QuarkdownInstaller.downloadAndInstall(version, targetDir)
+                    val home = QuarkdownInstaller.downloadAndInstall(tagName, targetDir)
                     SwingUtilities.invokeLater {
                         try {
                             if (home != null && home.isDirectory) {
